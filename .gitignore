@@ -11,3 +11,5 @@ web/dist/
 .playwright-mcp/
 .taste-skill/
 docs/superpowers/
+CLAUDE.md
+.claude/
