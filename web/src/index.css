@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+/*
+ * Giao diện "liquid glass": lớp điều hướng và điều khiển là kính mờ nổi trên nền màu loang,
+ * nội dung (bảng, số liệu, video) nằm trên tấm kính đặc hơn để chữ luôn đủ tương phản.
+ * Màu khai báo theo vai trò; chế độ tối theo cài đặt của hệ điều hành.
+ */
+:root {
+  color-scheme: light dark;
+  --page: #eef3fb;
+  --blob-1: #9cc4ff;
+  --blob-2: #ffd9b0;
+  --blob-3: #8fe3d4;
+  --surface: #ffffff;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --border: rgb(17 24 39 / 0.12);
+  --series: #257de0;
+  --accent: #1d5fd1;
+  --critical: #c62828;
+  --good: #1b7a34;
+  --alert-surface: #b3261e; /* nền cảnh báo: chữ trắng đạt tương phản ở cả hai chế độ */
+
+  --glass: rgb(255 255 255 / 0.5);
+  --glass-strong: rgb(255 255 255 / 0.74);
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-shine: rgb(255 255 255 / 0.85);
+  --glass-shadow: rgb(31 55 110 / 0.14);
+  --glass-solid: #f7f9fd; /* dùng khi người dùng tắt hiệu ứng trong suốt */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b1020;
+    --blob-1: #1d4ed8;
+    --blob-2: #7a4a1e;
+    --blob-3: #0f766e;
+    --surface: #1a2133;
+    --text-primary: #f1f5f9;
+    --text-secondary: #a8b3c7;
+    --border: rgb(255 255 255 / 0.14);
+    --series: #4b9bf5;
+    --accent: #7fb4ff;
+    --critical: #e25050;
+    --good: #5cc874;
+
+    --glass: rgb(30 39 62 / 0.45);
+    --glass-strong: rgb(24 32 52 / 0.72);
+    --glass-edge: rgb(255 255 255 / 0.16);
+    --glass-shine: rgb(255 255 255 / 0.22);
+    --glass-shadow: rgb(0 0 0 / 0.45);
+    --glass-solid: #161d30;
+  }
+}
+
+@theme inline {
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-line: var(--border);
+  --color-series: var(--series);
+  --color-accent: var(--accent);
+  --color-critical: var(--critical);
+  --color-alert: var(--alert-surface);
+  --color-good: var(--good);
+}
+
+body {
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+/* Nền màu loang cố định phía sau, để lớp kính có thứ để làm mờ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(42rem 30rem at 8% -5%, color-mix(in srgb, var(--blob-1) 60%, transparent), transparent 70%),
+    radial-gradient(38rem 28rem at 100% 10%, color-mix(in srgb, var(--blob-2) 50%, transparent), transparent 70%),
+    radial-gradient(44rem 30rem at 55% 105%, color-mix(in srgb, var(--blob-3) 48%, transparent), transparent 70%);
+}
+
+@layer components {
+  /* Tấm kính: mờ nền phía sau, viền sáng, vệt sáng ở mép trên */
+  .glass,
+  .glass-strong {
+    border: 1px solid var(--glass-edge);
+    border-radius: 1.25rem;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 var(--glass-shine),
+      0 10px 30px -12px var(--glass-shadow);
+  }
+  .glass-strong {
+    background: var(--glass-strong);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border: 1px solid var(--glass-edge);
+    border-radius: 999px;
+    background: var(--glass);
+    backdrop-filter: blur(16px) saturate(170%);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    box-shadow: inset 0 1px 0 var(--glass-shine), 0 4px 14px -8px var(--glass-shadow);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--glass-strong);
+    transform: translateY(-1px);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 88%, #000);
+  }
+  @media (prefers-color-scheme: dark) {
+    .btn-primary {
+      color: #0b1020;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--accent) 88%, #fff);
+    }
+  }
+
+  .nav-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.95rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+  .nav-pill:hover {
+    color: var(--text-primary);
+    background: var(--glass);
+  }
+  .nav-pill[aria-current="page"] {
+    color: var(--text-primary);
+    font-weight: 600;
+    background: var(--glass-strong);
+    box-shadow: inset 0 1px 0 var(--glass-shine), 0 2px 10px -6px var(--glass-shadow);
+  }
+}
+
+/* Liên kết bỏ qua thanh điều hướng: chỉ hiện khi người dùng bàn phím Tab tới */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 20;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Người dùng tắt hiệu ứng trong suốt, hoặc trình duyệt không làm mờ nền được: dùng nền đặc */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong,
+  .btn:not(.btn-primary) {
+    background: var(--glass-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-strong,
+  .btn:not(.btn-primary) {
+    background: var(--glass-solid);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

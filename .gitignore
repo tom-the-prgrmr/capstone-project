@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+data/raw/
+data/index/
+.env
+*.pyc
+models/
+logs/
+node_modules/
+web/dist/
+.playwright-mcp/
+.taste-skill/
+docs/superpowers/

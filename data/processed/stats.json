@@ -1,0 +1,53 @@
+{
+  "source": "kaggle manjilkarki/deepfake-and-real-images (từ OpenForensics)",
+  "splits": {
+    "Test": {
+      "Fake": {
+        "count": 5492,
+        "sampled_sizes": {
+          "256x256": 200
+        },
+        "sampled_unreadable": 0
+      },
+      "Real": {
+        "count": 5413,
+        "sampled_sizes": {
+          "256x256": 200
+        },
+        "sampled_unreadable": 0
+      }
+    },
+    "Train": {
+      "Fake": {
+        "count": 70001,
+        "sampled_sizes": {
+          "256x256": 200
+        },
+        "sampled_unreadable": 0
+      },
+      "Real": {
+        "count": 70001,
+        "sampled_sizes": {
+          "256x256": 200
+        },
+        "sampled_unreadable": 0
+      }
+    },
+    "Validation": {
+      "Fake": {
+        "count": 19641,
+        "sampled_sizes": {
+          "256x256": 200
+        },
+        "sampled_unreadable": 0
+      },
+      "Real": {
+        "count": 19787,
+        "sampled_sizes": {
+          "256x256": 200
+        },
+        "sampled_unreadable": 0
+      }
+    }
+  }
+}

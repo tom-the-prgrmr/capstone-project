@@ -1,0 +1,17 @@
+# torch/torchvision: cài bản CUDA từ https://download.pytorch.org/whl/cu121
+torch==2.5.1
+torchvision==0.20.1
+opencv-python
+onnx
+onnxruntime
+fastapi
+uvicorn
+python-multipart
+openai
+python-dotenv
+kaggle
+six
+pytest
+httpx
+scikit-learn
+pillow

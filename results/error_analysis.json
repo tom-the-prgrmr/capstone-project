@@ -1,0 +1,491 @@
+{
+ "name": "finetune",
+ "split": "Validation",
+ "threshold": 0.8142279386520386,
+ "all": {
+  "real": 12289,
+  "fake": 19434,
+  "false_alarm_rate": 0.010008951094474734,
+  "miss_rate": 0.09473088401770094
+ },
+ "face_not_found": {
+  "real": 50,
+  "fake": 398,
+  "false_alarm_rate": 0.0,
+  "miss_rate": 0.2964824120603015
+ },
+ "by_attribute": {
+  "brightness": {
+   "meaning": "độ sáng trung bình (0-255)",
+   "quartiles": [
+    {
+     "from": 3.60003662109375,
+     "to": 83.31486511230469,
+     "real": 3546,
+     "fake": 4385,
+     "false_alarm_rate": 0.007050197405527355,
+     "miss_rate": 0.08985176738882554
+    },
+    {
+     "from": 83.31486511230469,
+     "to": 105.84410095214844,
+     "real": 3020,
+     "fake": 4910,
+     "false_alarm_rate": 0.008278145695364239,
+     "miss_rate": 0.07556008146639512
+    },
+    {
+     "from": 105.84410095214844,
+     "to": 129.04790496826172,
+     "real": 2975,
+     "fake": 4956,
+     "false_alarm_rate": 0.01310924369747899,
+     "miss_rate": 0.0841404358353511
+    },
+    {
+     "from": 129.04790496826172,
+     "to": 240.1355438232422,
+     "real": 2748,
+     "fake": 5183,
+     "false_alarm_rate": 0.012372634643377001,
+     "miss_rate": 0.12714644028554892
+    }
+   ]
+  },
+  "sharpness": {
+   "meaning": "độ nét (phương sai Laplacian)",
+   "quartiles": [
+    {
+     "from": 0.443389892578125,
+     "to": 121.12201199017,
+     "real": 4316,
+     "fake": 3615,
+     "false_alarm_rate": 0.003475440222428174,
+     "miss_rate": 0.24038727524204703
+    },
+    {
+     "from": 121.12201199017,
+     "to": 275.96015882119536,
+     "real": 3196,
+     "fake": 4734,
+     "false_alarm_rate": 0.008448060075093867,
+     "miss_rate": 0.058301647655259824
+    },
+    {
+     "from": 275.96015882119536,
+     "to": 525.9209064235911,
+     "real": 2672,
+     "fake": 5259,
+     "false_alarm_rate": 0.015344311377245509,
+     "miss_rate": 0.05191100969766115
+    },
+    {
+     "from": 525.9209064235911,
+     "to": 59920.66768821981,
+     "real": 2105,
+     "fake": 5826,
+     "false_alarm_rate": 0.019002375296912115,
+     "miss_rate": 0.07260556127703399
+    }
+   ]
+  },
+  "face_height": {
+   "meaning": "chiều cao mặt / cạnh ảnh",
+   "quartiles": [
+    {
+     "from": 0.06481336057186127,
+     "to": 0.4680613875389099,
+     "real": 6106,
+     "fake": 1713,
+     "false_alarm_rate": 0.0044218801179168035,
+     "miss_rate": 0.18797431406888498
+    },
+    {
+     "from": 0.4680613875389099,
+     "to": 0.5105178952217102,
+     "real": 3516,
+     "fake": 4302,
+     "false_alarm_rate": 0.005972696245733789,
+     "miss_rate": 0.11622501162250116
+    },
+    {
+     "from": 0.5105178952217102,
+     "to": 0.6035062372684479,
+     "real": 2065,
+     "fake": 5754,
+     "false_alarm_rate": 0.020823244552058112,
+     "miss_rate": 0.09697601668404589
+    },
+    {
+     "from": 0.6035062372684479,
+     "to": 1.0410412549972534,
+     "real": 552,
+     "fake": 7267,
+     "false_alarm_rate": 0.057971014492753624,
+     "miss_rate": 0.04719966973992019
+    }
+   ]
+  },
+  "yaw": {
+   "meaning": "độ nghiêng: mũi lệch khỏi giữa hai mắt / khoảng cách hai mắt",
+   "quartiles": [
+    {
+     "from": 1.6074451195891015e-05,
+     "to": 0.044530173763632774,
+     "real": 3312,
+     "fake": 4506,
+     "false_alarm_rate": 0.010567632850241546,
+     "miss_rate": 0.08588548601864181
+    },
+    {
+     "from": 0.044530173763632774,
+     "to": 0.10000604391098022,
+     "real": 3178,
+     "fake": 4639,
+     "false_alarm_rate": 0.00723725613593455,
+     "miss_rate": 0.07911187755981892
+    },
+    {
+     "from": 0.10000604391098022,
+     "to": 0.198647141456604,
+     "real": 2973,
+     "fake": 4844,
+     "false_alarm_rate": 0.010090817356205853,
+     "miss_rate": 0.08918249380677126
+    },
+    {
+     "from": 0.198647141456604,
+     "to": 19.61701202392578,
+     "real": 2773,
+     "fake": 5046,
+     "false_alarm_rate": 0.012621709340064912,
+     "miss_rate": 0.10622275069361871
+    }
+   ]
+  }
+ },
+ "worst_false_alarms": [
+  {
+   "path": "Validation/Real/real_9095.jpg",
+   "score": 1.0,
+   "brightness": 93.77833557128906,
+   "sharpness": 276.70195407327265,
+   "face_height": 0.4820275604724884,
+   "yaw": 0.004776358138769865
+  },
+  {
+   "path": "Validation/Real/real_10228.jpg",
+   "score": 1.0,
+   "brightness": 72.49690246582031,
+   "sharpness": 82.91268740594387,
+   "face_height": 0.46310117840766907,
+   "yaw": 0.03743714094161987
+  },
+  {
+   "path": "Validation/Real/real_13031.jpg",
+   "score": 1.0,
+   "brightness": 111.71328735351562,
+   "sharpness": 117.13194037391804,
+   "face_height": 0.5845161080360413,
+   "yaw": 0.052025772631168365
+  },
+  {
+   "path": "Validation/Real/real_28.jpg",
+   "score": 1.0,
+   "brightness": 116.02627563476562,
+   "sharpness": 394.45081376633607,
+   "face_height": 0.4448181092739105,
+   "yaw": 0.02603497914969921
+  },
+  {
+   "path": "Validation/Real/real_1851.jpg",
+   "score": 0.9999997615814209,
+   "brightness": 83.77278137207031,
+   "sharpness": 734.0111385053024,
+   "face_height": 0.5393907427787781,
+   "yaw": 0.03148642182350159
+  },
+  {
+   "path": "Validation/Real/real_4343.jpg",
+   "score": 0.9999996423721313,
+   "brightness": 115.49090576171875,
+   "sharpness": 301.2396546227392,
+   "face_height": 0.6395443677902222,
+   "yaw": 0.036169130355119705
+  },
+  {
+   "path": "Validation/Real/real_6278.jpg",
+   "score": 0.9999990463256836,
+   "brightness": 115.5732421875,
+   "sharpness": 90.03664874634705,
+   "face_height": 0.5429279208183289,
+   "yaw": 0.02794197015464306
+  },
+  {
+   "path": "Validation/Real/real_19566.jpg",
+   "score": 0.999996542930603,
+   "brightness": 160.93292236328125,
+   "sharpness": 253.1861061414238,
+   "face_height": 0.8166667222976685,
+   "yaw": 0.0023550039622932673
+  },
+  {
+   "path": "Validation/Real/real_129.jpg",
+   "score": 0.9999955892562866,
+   "brightness": 119.1494140625,
+   "sharpness": 444.9553831284866,
+   "face_height": 0.7671504616737366,
+   "yaw": 0.21888814866542816
+  },
+  {
+   "path": "Validation/Real/real_4184.jpg",
+   "score": 0.9999948740005493,
+   "brightness": 118.30335998535156,
+   "sharpness": 270.0133520436939,
+   "face_height": 0.5297172665596008,
+   "yaw": 0.08072495460510254
+  },
+  {
+   "path": "Validation/Real/real_19357.jpg",
+   "score": 0.9999891519546509,
+   "brightness": 132.85418701171875,
+   "sharpness": 303.74109763256274,
+   "face_height": 0.474281370639801,
+   "yaw": 0.6079149842262268
+  },
+  {
+   "path": "Validation/Real/real_1058.jpg",
+   "score": 0.9999743700027466,
+   "brightness": 118.808837890625,
+   "sharpness": 429.168040856719,
+   "face_height": 0.6144681572914124,
+   "yaw": 0.057561490684747696
+  },
+  {
+   "path": "Validation/Real/real_8.jpg",
+   "score": 0.9999544620513916,
+   "brightness": 114.38278198242188,
+   "sharpness": 442.3282468607649,
+   "face_height": 0.47732946276664734,
+   "yaw": 0.19163352251052856
+  },
+  {
+   "path": "Validation/Real/real_3450.jpg",
+   "score": 0.9999475479125977,
+   "brightness": 123.31521606445312,
+   "sharpness": 979.572343624197,
+   "face_height": 0.5790693759918213,
+   "yaw": 0.08472859114408493
+  },
+  {
+   "path": "Validation/Real/real_1012.jpg",
+   "score": 0.9999401569366455,
+   "brightness": 123.14140319824219,
+   "sharpness": 530.6191376557108,
+   "face_height": 0.5920300483703613,
+   "yaw": 0.0017889338778331876
+  },
+  {
+   "path": "Validation/Real/real_4355.jpg",
+   "score": 0.9999312162399292,
+   "brightness": 104.81069946289062,
+   "sharpness": 166.54845033586025,
+   "face_height": 0.5198355317115784,
+   "yaw": 0.05685782805085182
+  },
+  {
+   "path": "Validation/Real/real_90.jpg",
+   "score": 0.999930739402771,
+   "brightness": 115.47633361816406,
+   "sharpness": 842.2132291262969,
+   "face_height": 0.545752227306366,
+   "yaw": 0.07394992560148239
+  },
+  {
+   "path": "Validation/Real/real_4341.jpg",
+   "score": 0.9999105930328369,
+   "brightness": 138.26625061035156,
+   "sharpness": 174.71917959465645,
+   "face_height": 0.6797868013381958,
+   "yaw": 0.13632942736148834
+  },
+  {
+   "path": "Validation/Real/real_1290.jpg",
+   "score": 0.9999043941497803,
+   "brightness": 129.56324768066406,
+   "sharpness": 657.1128725409508,
+   "face_height": 0.6381844878196716,
+   "yaw": 0.0370289646089077
+  },
+  {
+   "path": "Validation/Real/real_1370.jpg",
+   "score": 0.999895453453064,
+   "brightness": 102.95703125,
+   "sharpness": 2036.3099822995719,
+   "face_height": 0.5004377365112305,
+   "yaw": 0.09429655969142914
+  }
+ ],
+ "worst_misses": [
+  {
+   "path": "Validation/Fake/fake_19524.jpg",
+   "score": 3.385405011879783e-10,
+   "brightness": 100.22190856933594,
+   "sharpness": 10577.659307587659,
+   "face_height": null,
+   "yaw": null
+  },
+  {
+   "path": "Validation/Fake/fake_19227.jpg",
+   "score": 1.4074812781927903e-07,
+   "brightness": 40.37123107910156,
+   "sharpness": 40.671401938190684,
+   "face_height": 0.46527931094169617,
+   "yaw": 0.01890931837260723
+  },
+  {
+   "path": "Validation/Fake/fake_3933.jpg",
+   "score": 1.413029053765058e-07,
+   "brightness": 137.19635009765625,
+   "sharpness": 502.3614510965999,
+   "face_height": 0.48744940757751465,
+   "yaw": 0.212546706199646
+  },
+  {
+   "path": "Validation/Fake/fake_10892.jpg",
+   "score": 5.339056770026218e-06,
+   "brightness": 85.42257690429688,
+   "sharpness": 130.5691928693559,
+   "face_height": 0.5321140885353088,
+   "yaw": 0.036633484065532684
+  },
+  {
+   "path": "Validation/Fake/fake_19359.jpg",
+   "score": 5.396028882387327e-06,
+   "brightness": 70.4412841796875,
+   "sharpness": 25.202845241874456,
+   "face_height": 0.43424805998802185,
+   "yaw": 0.09047678112983704
+  },
+  {
+   "path": "Validation/Fake/fake_14395.jpg",
+   "score": 7.434151484631002e-06,
+   "brightness": 121.11122131347656,
+   "sharpness": 351.2508032654878,
+   "face_height": 0.5158576369285583,
+   "yaw": 0.061501119285821915
+  },
+  {
+   "path": "Validation/Fake/fake_14776.jpg",
+   "score": 9.33983210416045e-06,
+   "brightness": 94.31118774414062,
+   "sharpness": 444.7475469112396,
+   "face_height": 0.5706691741943359,
+   "yaw": 0.2809394896030426
+  },
+  {
+   "path": "Validation/Fake/fake_10849.jpg",
+   "score": 9.44996099860873e-06,
+   "brightness": 110.13174438476562,
+   "sharpness": 291.1593623422086,
+   "face_height": 0.5484338998794556,
+   "yaw": 0.015351491048932076
+  },
+  {
+   "path": "Validation/Fake/fake_14866.jpg",
+   "score": 1.1611925401666667e-05,
+   "brightness": 142.6501007080078,
+   "sharpness": 13.63420807942748,
+   "face_height": 0.4434225261211395,
+   "yaw": 0.10520309209823608
+  },
+  {
+   "path": "Validation/Fake/fake_10861.jpg",
+   "score": 1.59441442519892e-05,
+   "brightness": 89.42774963378906,
+   "sharpness": 23.30679291114211,
+   "face_height": 0.5948291420936584,
+   "yaw": 0.5094408988952637
+  },
+  {
+   "path": "Validation/Fake/fake_14328.jpg",
+   "score": 1.6121950466185808e-05,
+   "brightness": 35.56031799316406,
+   "sharpness": 5.876510614296421,
+   "face_height": 0.46289458870887756,
+   "yaw": 0.08623757213354111
+  },
+  {
+   "path": "Validation/Fake/fake_10705.jpg",
+   "score": 1.6881231204024516e-05,
+   "brightness": 110.28251647949219,
+   "sharpness": 453.71230427897535,
+   "face_height": 0.5183033347129822,
+   "yaw": 0.18707579374313354
+  },
+  {
+   "path": "Validation/Fake/fake_9922.jpg",
+   "score": 1.71953270182712e-05,
+   "brightness": 75.07176208496094,
+   "sharpness": 1357.4230786820408,
+   "face_height": 0.6399281620979309,
+   "yaw": 0.05867163836956024
+  },
+  {
+   "path": "Validation/Fake/fake_10844.jpg",
+   "score": 2.22189373744186e-05,
+   "brightness": 192.27589416503906,
+   "sharpness": 47.008848703466356,
+   "face_height": 0.417658269405365,
+   "yaw": 0.34309425950050354
+  },
+  {
+   "path": "Validation/Fake/fake_17159.jpg",
+   "score": 2.2278050892055035e-05,
+   "brightness": 113.50802612304688,
+   "sharpness": 122.84702145680785,
+   "face_height": 0.5685386061668396,
+   "yaw": 0.24434231221675873
+  },
+  {
+   "path": "Validation/Fake/fake_8663.jpg",
+   "score": 2.8513619326986372e-05,
+   "brightness": 133.27658081054688,
+   "sharpness": 255.80769210099243,
+   "face_height": 0.5392756462097168,
+   "yaw": 0.15383048355579376
+  },
+  {
+   "path": "Validation/Fake/fake_15675.jpg",
+   "score": 2.9792485293000937e-05,
+   "brightness": 49.38104248046875,
+   "sharpness": 152.09066539630294,
+   "face_height": 0.545946478843689,
+   "yaw": 0.006753185298293829
+  },
+  {
+   "path": "Validation/Fake/fake_18989.jpg",
+   "score": 3.554909926606342e-05,
+   "brightness": 94.16615295410156,
+   "sharpness": 111.43174645281397,
+   "face_height": 0.49146410822868347,
+   "yaw": 0.2502007782459259
+  },
+  {
+   "path": "Validation/Fake/fake_5037.jpg",
+   "score": 3.7544781662290916e-05,
+   "brightness": 163.52752685546875,
+   "sharpness": 1285.443717973074,
+   "face_height": 0.4869175851345062,
+   "yaw": 0.2263946831226349
+  },
+  {
+   "path": "Validation/Fake/fake_14744.jpg",
+   "score": 4.033876030007377e-05,
+   "brightness": 106.80351257324219,
+   "sharpness": 83.5499107753858,
+   "face_height": 0.535453736782074,
+   "yaw": 0.02061595395207405
+  }
+ ]
+}

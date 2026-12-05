@@ -1,0 +1,8 @@
+2026-12-05 20:49:42 bắt đầu: {"mode": "finetune", "name": "finetune_aug", "train_size": 20000, "val_size": 5000, "batch_size": 32, "seed": 42, "amp": false, "augment": true, "epochs": 5, "device": "cuda", "resume": false}
+2026-12-05 20:50:38 vòng 1 bước 100/625 loss 0.4549 GPU 60°C
+2026-12-05 20:51:13 vòng 1 bước 200/625 loss 0.3796 GPU 61°C
+2026-12-05 20:51:48 vòng 1 bước 300/625 loss 0.3303 GPU 65°C
+2026-12-05 20:52:24 vòng 1 bước 400/625 loss 0.2954 GPU 68°C
+2026-12-05 20:53:00 vòng 1 bước 500/625 loss 0.2754 GPU 70°C
+2026-12-05 20:53:36 vòng 1 bước 600/625 loss 0.2617 GPU 71°C
+2026-12-05 20:54:28 {"epoch": 1, "loss": 0.25900913576483725, "auc": 0.9878876995791076, "tpr_at_fpr_1pct": 0.7884172425139848}
