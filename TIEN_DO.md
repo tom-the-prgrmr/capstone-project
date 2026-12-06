@@ -34,10 +34,11 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ không làm 
 
 ```
 src/data/      thống kê dữ liệu, kiểm tra trùng lặp
-src/model/     train, đánh giá (validation/test, ảnh nén, cắt lại), Grad-CAM, xuất ONNX
+src/model/     train, đánh giá (validation/test, ảnh nén, cắt lại), Grad-CAM, xuất ONNX, lượng tử hóa (quantize.py)
 src/scam/      generate.py (sinh câu thoại), classify.py (từ khóa, LLM, quy tắc gộp), evaluate.py (so sánh)
-src/eval/      phân tích lỗi (error_analysis.py), màu da
-src/api.py     /api/frame, /api/audio, /api/stats, /api/results
+src/eval/      phân tích lỗi (error_analysis.py), báo nhầm theo màu da (skin_tone.py)
+src/api.py     /api/frame, /api/audio, /api/feedback, /api/stats, /api/results
+Dockerfile     đóng gói API + web chạy CPU
 web/           React + TypeScript + Tailwind CSS (Vite), giao diện liquid glass
   .env.example, vite.config.ts   cấu hình (địa chỉ API, proxy khi phát triển)
   src/routes.tsx                 khai báo các trang; router và thanh điều hướng cùng đọc
@@ -161,7 +162,7 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
   - Đổi cách gộp khung hình trên trang Cuộc gọi: từ "trung bình 5 khung hình vượt ngưỡng" sang "ít nhất 3 trong 5 khung hình vượt ngưỡng" (`web/src/config.ts`: `alertFrames`). Lý do: với ngưỡng 0,9993, một khung hình điểm 0,98 đủ kéo trung bình xuống dưới ngưỡng; thử trên clip 16 khung hình toàn mặt giả thì cách trung bình không báo lần nào dù 9 khung hình vượt ngưỡng.
   - Thử lại trên trình duyệt với clip đó: có cảnh báo (4/5 khung hình vượt ngưỡng), heatmap hiện. 16 ảnh thật của validation đi qua cùng luồng: không ảnh nào vượt ngưỡng (cao nhất 0,88).
   - Độ trễ đo lại khi máy rảnh (gọi thẳng bộ chấm điểm, không qua mạng): khoảng 21 ms mỗi khung hình không có heatmap, khoảng 40 ms khi có heatmap; lần có heatmap đầu tiên mất 3,9 giây vì phải nạp bản PyTorch của mô hình.
-  - Chưa chấm lại tập test với ngưỡng mới (tập test đã chạy một lần; chờ người dùng quyết định có chạy lại không).
+  - Chưa chấm lại cả tập test với ngưỡng mới (tập test đã chạy một lần; chờ người dùng quyết định có chạy lại không). Tuy vậy cả tập test đã đi qua đường chạy thật ở bước 6 (đo màu da, YuNet + ONNX trên CPU): tại ngưỡng 0,9993 báo nhầm 1,2% và bắt 56,1% ảnh giả, sát với validation đã cắt lại (1,0% và 58,6%).
   - Ghi nhận khi thử: YuNet có lúc nhận nhầm vùng tóc thành khuôn mặt, và vùng đó bị chấm điểm giả 1,00.
 
 ## Bước 5 — Kịch bản lừa đảo (NLP/LLM)
@@ -202,14 +203,45 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ✅ Ô lời thoại dưới video, kiểu Teams (`web/src/components/call/CallTranscript.tsx`): mỗi đoạn 10 giây một dòng kèm giờ, đoạn có yêu cầu chuyển tiền tô đỏ; giữ 30 dòng gần nhất trong trình duyệt, không lưu. Không gọi thêm API (dùng văn bản `/api/audio` đã trả về). Đã thử trên trình duyệt với một file tiếng 2 đoạn: cả hai dòng hiện đúng, dòng thứ hai được tô đỏ và mở hộp thoại xác minh
 
 ## Bước 6 — Responsible AI và vận hành
-- ⬜ So tỷ lệ báo nhầm giữa 3 nhóm màu da trên ảnh thật của tập test → `results/fairness.json`
-- ⬜ Cảnh báo không tự ngắt cuộc gọi; người dùng đánh dấu được "cảnh báo sai"
+- ✅ So tỷ lệ báo nhầm và bỏ sót giữa 3 nhóm màu da trên tập test (`src/eval/skin_tone.py` → `results/fairness.json`). Mô hình `finetune_aug`, ngưỡng 0,9993, mỗi ảnh đi đúng đường chạy thật (YuNet tìm mặt, cắt lại, ONNX trên CPU). 10.714 ảnh sau khi loại ảnh trùng; 360 ảnh thật và 153 ảnh giả không tìm thấy mặt đủ lớn nên không được chấm (khi chạy thật cũng vậy); còn 5.034 ảnh thật và 5.167 ảnh giả. Trong ngoặc là khoảng tin cậy 95%:
+
+  | Nhóm (chỉ số ITA) | Ảnh thật | Báo nhầm | Ảnh giả | Bỏ sót |
+  |---|---|---|---|---|
+  | Sáng (ITA > 41) | 2.354 | 35 = 1,49% (1,07–2,06%) | 2.488 | 950 = 38,2% (36,3–40,1%) |
+  | Trung bình (10 < ITA ≤ 41) | 981 | 13 = 1,33% (0,78–2,25%) | 1.157 | 487 = 42,1% (39,3–45,0%) |
+  | Tối (ITA ≤ 10) | 1.699 | 11 = 0,65% (0,36–1,16%) | 1.522 | 831 = 54,6% (52,1–57,1%) |
+  | Tất cả | 5.034 | 59 = 1,17% (0,91–1,51%) | 5.167 | 2.268 = 43,9% (42,5–45,3%) |
+
+  - Phát hiện chính: mô hình bỏ sót ảnh giả của nhóm da tối nhiều hơn rõ rệt (54,6% so với 38,2% ở nhóm da sáng, hai khoảng tin cậy cách xa nhau). Nhóm da tối cũng bị báo nhầm ít hơn. Hai con số cùng một hướng: mô hình cho điểm thấp hơn với mặt tối, nên người có da tối (hoặc ngồi trong phòng tối) được bảo vệ kém hơn trước deepfake.
+  - Chênh lệch báo nhầm (0,65% so với 1,49%) kém chắc chắn hơn vì mỗi nhóm chỉ có 11–35 ca.
+  - Chưa xử lý chênh lệch này. Hướng xử lý: augmentation độ sáng khi train, hoặc ngưỡng riêng theo độ sáng của mặt (chọn trên validation). Quy tắc xác minh kênh thứ hai khi có yêu cầu chuyển tiền không phụ thuộc mô hình nên vẫn bảo vệ mọi nhóm như nhau.
+  - Giới hạn: ITA đo từ điểm ảnh vùng má và mũi nên lẫn cả ánh sáng của bức ảnh (ảnh chụp tối bị xếp vào nhóm da tối), nên không tách được "da tối" với "ảnh tối"; không có nhãn màu da do người gán. Với ảnh giả, màu da là của khuôn mặt đã bị làm giả. Mức tham khảo.
+- ✅ Cảnh báo không tự ngắt cuộc gọi (trang chỉ xem hình và nghe tiếng, không điều khiển cuộc gọi; dòng cảnh báo ghi rõ điều này); người dùng đánh dấu được "cảnh báo sai": nút nằm ngay trong dòng cảnh báo đỏ, bấm thì cảnh báo tắt, đếm lại từ đầu và vẫn tiếp tục kiểm tra. Máy chủ chỉ ghi điểm lúc đó vào log (`/api/feedback`, không ghi hình); trang Giám sát hiện số lần báo. Có test cho API. Đã thử trên trình duyệt với clip mặt giả: bấm nút thì dòng cảnh báo đổi thành "Đã ghi nhận cảnh báo sai", số lần báo trên máy chủ tăng 1, và khoảng 3 giây sau cảnh báo hiện lại vì clip vẫn là mặt giả
 - ✅ Không lưu hình và tiếng; log chỉ ghi thời điểm, điểm, quyết định, độ trễ (`logs/requests.jsonl`): `/api/frame` ghi số mặt, điểm, độ trễ; `/api/audio` ghi quyết định và độ trễ, không ghi lời nói (có test). Lưu ý: tiếng và văn bản có đi qua máy chủ OpenAI để xử lý
-- ⬜ Quantization: đo latency và AUC trước/sau trên CPU
-- ⬜ Ước tính chi phí mỗi phút cuộc gọi và mỗi tháng (API giọng nói, LLM, máy chủ)
+- ✅ Quantization: đo latency và AUC trước/sau trên CPU (`src/model/quantize.py` → `results/quantization.json`). Lượng tử hóa tĩnh 8 bit của ONNX Runtime (QDQ, theo từng kênh), hiệu chỉnh trên 200 ảnh train; đo trên 5.000 ảnh validation (mẫu cố định, seed 42), độ trễ là một ảnh mỗi lần gọi, chỉ tính mô hình (không gồm tìm mặt):
+
+  | Bản | Cỡ file | AUC | Bắt ảnh giả khi báo nhầm 1% | Độ trễ trung vị / 95% |
+  |---|---|---|---|---|
+  | 32 bit (đang phục vụ) | 16,0 MB | 0,996 | 92,7% | 4,5 / 4,9 ms |
+  | 8 bit | 4,9 MB | 0,918 | 33,5% | 3,9 / 4,4 ms |
+
+  - Kết luận: không dùng bản 8 bit. Nhanh hơn 0,6 ms mỗi ảnh (13%) trong khi tỷ lệ bắt ảnh giả mất gần hai phần ba; mô hình vốn chỉ chiếm khoảng 4,5 ms trong 21 ms của một khung hình nên độ trễ không phải điểm nghẽn. `models/detector.onnx` giữ nguyên bản 32 bit.
+  - Chưa thử cách giảm mất mát (bỏ lượng tử hóa các lớp nhạy, hiệu chỉnh bằng nhiều ảnh hơn, train có lượng tử hóa).
+- ✅ Ước tính chi phí mỗi phút cuộc gọi và mỗi tháng (API giọng nói, LLM, máy chủ). Đây là ước tính từ bảng giá công bố, chưa đối chiếu với hóa đơn thật:
+
+  | Khoản | Cách tính | Mỗi phút cuộc gọi |
+  |---|---|---|
+  | Chuyển giọng nói (`gpt-4o-mini-transcribe`) | 0,003 USD mỗi phút tiếng | 0,0030 USD |
+  | LLM phân loại (`gpt-4o-mini`) | 6 đoạn/phút × (207 token vào × 0,15 + 12 token ra × 0,60 USD mỗi triệu token) | 0,0002 USD |
+  | Tổng API | | khoảng 0,0032 USD (0,19 USD mỗi giờ gọi) |
+
+  - Số token đo thật trên 19 câu dev: trung bình 207 token vào (gồm cả lời nhắc hệ thống), 12 token ra mỗi đoạn. Hơn 90% chi phí API là chuyển giọng nói.
+  - Mỗi tháng: giả định một người gọi 2 giờ mỗi ngày, 22 ngày làm việc (2.640 phút) → khoảng 8,5 USD mỗi người; 100 người khoảng 850 USD.
+  - Máy chủ: chấm hình chạy CPU, khoảng 21 ms mỗi khung hình, mỗi cuộc gọi một khung hình mỗi giây, nên một nhân CPU về lý thuyết đủ cho vài chục cuộc gọi cùng lúc (chưa đo tải thật). Một máy ảo 2 nhân 4 GB (giả định 20–40 USD mỗi tháng, chưa tra giá nhà cung cấp cụ thể) là nhỏ so với tiền API khi có nhiều người dùng.
+  - Cách giảm nếu cần: chỉ chuyển giọng nói khi có người nói (bỏ đoạn im lặng), hoặc chạy mô hình chuyển giọng nói tại chỗ.
 - ✅ Giao diện liquid glass cho cả ba trang (sáng và tối, có nền đặc thay thế khi người dùng tắt hiệu ứng trong suốt); đã chụp kiểm tra ở cỡ máy tính và điện thoại
 - ✅ Trang Đánh giá (bảng thí nghiệm, đọc `/api/results`) và trang Giám sát (số khung hình, tỷ lệ vượt ngưỡng, độ trễ, biểu đồ phân bố điểm, đọc `/api/stats` từ log); đã thử trên trình duyệt
-- ⬜ Dockerfile
+- ✅ Dockerfile (`Dockerfile`, `.dockerignore`): build web bằng Node, chạy API bằng Python 3.11 với torch bản CPU, chép `models/` từ máy vào ảnh. Đã build và chạy thử container: ảnh nặng 2,76 GB; `/api/health`, trang web và `/api/results` trả về 200; `/api/frame` chấm được mặt (13–20 ms mỗi khung hình sau lần đầu 49 ms); khung hình vượt ngưỡng có heatmap (lần đầu mất 5,9 giây vì phải nạp torch); `/api/audio` trả 503 khi không truyền khóa API. Chưa thử `/api/audio` trong container với khóa thật, chưa thử trên máy khác
 
 ## Bước 7 — Nộp bài
 - 🔄 README giới thiệu và cách sử dụng (`README.md`): đã viết; chưa chạy thử lại từ đầu trên một máy sạch

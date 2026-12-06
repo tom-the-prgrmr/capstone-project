@@ -2,6 +2,7 @@
 
 /api/frame    nhận một khung hình, trả về điểm giả của từng khuôn mặt. Không lưu ảnh.
 /api/audio    nhận một đoạn tiếng, chuyển thành văn bản (OpenAI), trả về có yêu cầu chuyển tiền / dấu hiệu lừa đảo không. Không lưu tiếng và văn bản.
+/api/feedback người dùng báo một cảnh báo là sai; chỉ ghi điểm lúc đó vào log
 /api/results  kết quả các lần train và chấm điểm (trang Đánh giá)
 /api/stats    số liệu vận hành tính từ log (trang Giám sát)
 Mọi đường dẫn khác trả về web React đã build ở web/dist.
@@ -20,6 +21,7 @@ from fastapi.responses import FileResponse
 from dotenv import load_dotenv
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI, OpenAIError
+from pydantic import BaseModel
 
 from src.detector import Detector
 from src.scam.classify import classify_keywords, classify_llm, decide
@@ -97,6 +99,16 @@ def check_audio(file: UploadFile) -> dict:
     return {"text": text, **decision, "llm_ok": llm is not None, "latency_ms": latency_ms}
 
 
+class FalseAlarm(BaseModel):
+    score: float | None = None  # điểm của khung hình lúc người dùng bấm
+
+
+@app.post("/api/feedback")
+def report_false_alarm(report: FalseAlarm) -> dict:
+    log_request({"endpoint": "feedback", "kind": "false_alarm", "max_score": report.score})
+    return {"status": "ok"}
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok"}
@@ -116,7 +128,8 @@ def results() -> dict:
 
 @app.get("/api/stats")
 def stats() -> dict:
-    rows = [row for row in read_jsonl(LOG_PATH) if row.get("endpoint") == "frame"][-STATS_LAST_ROWS:]
+    log = read_jsonl(LOG_PATH)
+    rows = [row for row in log if row.get("endpoint") == "frame"][-STATS_LAST_ROWS:]
     threshold = state["detector"].threshold
     scores = [row["max_score"] for row in rows if row["max_score"] is not None]
     latencies = sorted(row["latency_ms"] for row in rows)
@@ -128,6 +141,7 @@ def stats() -> dict:
         "no_face": len(rows) - len(scores),
         "above_threshold": sum(score >= threshold for score in scores),
         "threshold": threshold,
+        "false_alarm_reports": sum(row.get("endpoint") == "feedback" for row in log),
         "latency_ms": {"p50": latencies[len(latencies) // 2], "p95": latencies[int(len(latencies) * 0.95)]} if rows else None,
         "histogram": histogram,
         "last_time": rows[-1]["time"] if rows else None,

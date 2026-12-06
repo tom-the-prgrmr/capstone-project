@@ -74,6 +74,8 @@ export interface Stats {
   latency_ms: { p50: number; p95: number } | null
   /** Số khung hình theo 10 khoảng điểm 0,0–0,1 … 0,9–1,0 */
   histogram: number[]
+  /** Số lần người dùng bấm "Cảnh báo sai" */
+  false_alarm_reports: number
   last_time: string | null
 }
 
@@ -93,6 +95,10 @@ export function checkAudio(chunk: Blob): Promise<AudioResult> {
   const body = new FormData()
   body.append('file', chunk, 'chunk.webm')
   return request('/api/audio', { method: 'POST', body })
+}
+
+export function reportFalseAlarm(score: number | null): Promise<unknown> {
+  return request('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ score }) })
 }
 
 export const getResults = () => request<Results>('/api/results')

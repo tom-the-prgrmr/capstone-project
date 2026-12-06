@@ -39,7 +39,10 @@ def test_frame_endpoint_scores_faces_and_rejects_bad_input(monkeypatch):
         bad = client.post("/api/frame", files={"file": ("frame.jpg", b"not an image", "image/jpeg")})
         assert bad.status_code == 400
 
+        before = client.get("/api/stats").json()["false_alarm_reports"]
+        assert client.post("/api/feedback", json={"score": 0.99}).status_code == 200
         stats = client.get("/api/stats").json()
+        assert stats["false_alarm_reports"] == before + 1
         assert stats["requests"] >= 1 and sum(stats["histogram"]) == stats["requests"] - stats["no_face"]
         assert "training" in client.get("/api/results").json()
         assert client.get("/api/khong-co").status_code == 404

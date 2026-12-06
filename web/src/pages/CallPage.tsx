@@ -24,7 +24,7 @@ export default function CallPage() {
           <CallTranscript lines={call.transcript} />
         </div>
         <div className="grid gap-4">
-          <CallStatusBanner status={call.status} />
+          <CallStatusBanner status={call.status} onFalseAlarm={call.markFalseAlarm} />
           <CallReadings reading={call.reading} audioNote={call.audioNote} />
         </div>
       </div>

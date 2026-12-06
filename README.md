@@ -108,6 +108,13 @@ Mở http://127.0.0.1:8000 bằng Chrome hoặc Edge. Ứng dụng có ba trang:
 - **Đánh giá**: bảng kết quả các lần train và chấm điểm.
 - **Giám sát**: số khung hình đã xử lý, tỷ lệ vượt ngưỡng, độ trễ, phân bố điểm.
 
+Chạy bằng Docker (cần có sẵn thư mục `models/` trước khi build; ảnh nặng khoảng 2,8 GB):
+
+```bash
+docker build -t deepfake-call .
+docker run -p 8000:8000 --env-file .env deepfake-call
+```
+
 Khi phát triển giao diện, chạy API bằng lệnh `uvicorn` như trên và mở thêm một cửa sổ lệnh chạy `npm run dev` trong thư mục `web/`; các request `/api` được chuyển tiếp tới API. Cấu hình ở [web/.env.example](web/.env.example).
 
 ### 3. Các thí nghiệm khác
@@ -118,6 +125,8 @@ python src/data/find_duplicates.py      # tìm ảnh trùng giữa các tập
 python -m src.model.evaluate --name finetune --split Validation --degrade 96,30   # ảnh thu nhỏ và nén JPEG
 python -m src.model.evaluate --name finetune --split Validation --recrop          # tìm mặt rồi cắt lại
 python -m src.eval.error_analysis --name finetune                                 # phân tích ca sai
+python -m src.eval.skin_tone                                                      # báo nhầm theo nhóm màu da
+python -m src.model.quantize                                                      # bản 8 bit: AUC và độ trễ trước/sau
 ```
 
 Kết quả ghi vào thư mục `results/`, mỗi thí nghiệm một dòng JSON.

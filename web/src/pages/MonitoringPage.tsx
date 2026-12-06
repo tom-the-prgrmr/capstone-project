@@ -37,6 +37,8 @@ export default function MonitoringPage() {
             />
           </div>
 
+          <p className="mt-4 text-sm text-secondary">Người dùng đã báo "cảnh báo sai" {formatCount(data.false_alarm_reports)} lần.</p>
+
           <GlassCard as="section" className="mt-4 px-5 py-4">
             <h2 className="mb-1 text-base font-semibold">Phân bố điểm</h2>
             <p className="mb-3 max-w-3xl text-sm text-secondary">

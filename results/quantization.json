@@ -1,0 +1,19 @@
+{
+ "split": "Validation",
+ "images": 5000,
+ "calibration_images": 200,
+ "float32": {
+  "file_mb": 16.0,
+  "auc": 0.9955793115472007,
+  "tpr_at_fpr_1pct": 0.926620598881211,
+  "latency_ms_p50": 4.5,
+  "latency_ms_p95": 4.9
+ },
+ "int8": {
+  "file_mb": 4.9,
+  "auc": 0.9176705715382167,
+  "tpr_at_fpr_1pct": 0.3353076669957223,
+  "latency_ms_p50": 3.9,
+  "latency_ms_p95": 4.4
+ }
+}

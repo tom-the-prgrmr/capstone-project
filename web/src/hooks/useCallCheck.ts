@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { config } from '../config'
-import { checkAudio, checkFrame } from '../lib/api'
+import { checkAudio, checkFrame, reportFalseAlarm } from '../lib/api'
 import type { AudioResult } from '../lib/api'
 import { drawFaces } from '../lib/drawFaces'
 import type { CallReading, CallStatus, TranscriptLine } from '../types/call'
 
 const AUDIO_ON = 'Đang kiểm tra lời nói (tiếng được gửi tới OpenAI để chuyển thành văn bản, không lưu lại)'
 const IDLE: CallStatus = { kind: 'idle', text: 'Chưa kiểm tra' }
-const ALERT_TEXT = 'CẢNH BÁO: khuôn mặt có dấu hiệu bị làm giả. Hãy xác minh người gọi qua kênh khác. Vùng tô đỏ là nơi mô hình dựa vào nhiều nhất, không phải bằng chứng.'
+const ALERT_TEXT = 'CẢNH BÁO: khuôn mặt có dấu hiệu bị làm giả. Cuộc gọi không bị ngắt; hãy xác minh người gọi qua kênh khác. Vùng tô đỏ là nơi mô hình dựa vào nhiều nhất, không phải bằng chứng.'
 
 /**
  * Lấy hình từ một nguồn (chia sẻ màn hình, webcam hoặc clip), mỗi giây gửi một khung hình
@@ -19,6 +19,8 @@ export function useCallCheck() {
   const grabRef = useRef<HTMLCanvasElement | null>(null)
   const recentRef = useRef<number[]>([])
   const busyRef = useRef(false)
+  /** Người dùng vừa báo cảnh báo sai: giữ lời xác nhận cho tới lần cảnh báo sau */
+  const reportedRef = useRef(false)
   const audioRef = useRef<MediaStream | null>(null)
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState<CallStatus>(IDLE)
@@ -82,7 +84,9 @@ export function useCallCheck() {
         if (overlayRef.current) drawFaces(overlayRef.current, grab.width, grab.height, result, alert)
         setReading({ score: result.max_score, suspectFrames, threshold: result.threshold, faces: result.faces.length, latencyMs: result.latency_ms })
         if (recent.length) {
-          setStatus(alert ? { kind: 'alert', text: ALERT_TEXT } : { kind: 'ok', text: 'Chưa thấy dấu hiệu làm giả' })
+          if (alert) reportedRef.current = false
+          const okText = reportedRef.current ? 'Đã ghi nhận cảnh báo sai. Vẫn đang tiếp tục kiểm tra.' : 'Chưa thấy dấu hiệu làm giả'
+          setStatus(alert ? { kind: 'alert', text: ALERT_TEXT } : { kind: 'ok', text: okText })
         }
       } catch (error) {
         if (active) setStatus({ kind: 'problem', text: `Lỗi khi chấm điểm: ${(error as Error).message}` })
@@ -163,6 +167,7 @@ export function useCallCheck() {
         return
       }
       recentRef.current = []
+      reportedRef.current = false
       setTranscript([])
       setReading(null)
       setStatus({ kind: 'checking', text: 'Đang kiểm tra…' })
@@ -177,5 +182,16 @@ export function useCallCheck() {
 
   const dismissVerification = useCallback(() => setVerification(null), [])
 
-  return { videoRef, overlayRef, running, status, reading, audioNote, transcript, verification, dismissVerification, startShare, startWebcam, startClip, stop }
+  /** Người dùng cho rằng cảnh báo sai: ghi nhận (chỉ gửi điểm, không gửi hình) và đếm lại từ đầu */
+  const markFalseAlarm = useCallback(() => {
+    const score = recentRef.current.at(-1) ?? null
+    recentRef.current = []
+    reportedRef.current = true
+    const overlay = overlayRef.current
+    overlay?.getContext('2d')?.clearRect(0, 0, overlay.width, overlay.height)
+    setStatus({ kind: 'ok', text: 'Đã ghi nhận cảnh báo sai. Vẫn đang tiếp tục kiểm tra.' })
+    reportFalseAlarm(score).catch(() => setStatus({ kind: 'problem', text: 'Không gửi được báo cáo cảnh báo sai' }))
+  }, [])
+
+  return { videoRef, overlayRef, running, status, reading, audioNote, transcript, verification, dismissVerification, markFalseAlarm, startShare, startWebcam, startClip, stop }
 }
