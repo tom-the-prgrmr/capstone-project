@@ -1,47 +1,39 @@
-# Cuộc gọi của sếp là giả — phát hiện deepfake trong video call
+# Cuộc gọi của sếp là giả
 
-Đồ án cuối khóa AI Engineer. Hệ thống theo dõi hình ảnh của một cuộc gọi video và cảnh báo khi khuôn mặt người gọi có dấu hiệu bị làm giả, kèm heatmap chỉ vùng mặt đáng ngờ.
-
-Bối cảnh: các vụ lừa đảo dùng deepfake giả làm lãnh đạo trong cuộc họp trực tuyến để yêu cầu nhân viên chuyển tiền.
+Đồ án cuối khóa AI Engineer. Kẻ lừa đảo dùng deepfake giả làm lãnh đạo trong cuộc họp video để bảo nhân viên chuyển tiền. Hệ thống này xem hình và nghe tiếng của cuộc gọi, rồi cảnh báo.
 
 ## Hệ thống làm gì
 
-1. Người dùng mở trang web cạnh cuộc gọi và chia sẻ tab cuộc gọi (Meet, Teams web, Zoom web), cả màn hình, hoặc webcam.
-2. Mỗi giây trang gửi một khung hình lên API. API tìm từng khuôn mặt và chấm điểm giả.
-3. Ít nhất 3 trong 5 khung hình gần nhất vượt ngưỡng thì trang báo đỏ và tô heatmap (Grad-CAM) lên khuôn mặt.
-4. Hình ảnh không được lưu; log chỉ ghi thời điểm, điểm, quyết định và độ trễ.
+1. Bạn mở trang web cạnh cuộc gọi và chia sẻ tab cuộc gọi (Meet, Teams, Zoom bản web).
+2. Mỗi giây một khung hình được chấm điểm. 3 trong 5 khung hình gần nhất bị nghi là giả thì trang báo đỏ, tô vùng mặt đáng ngờ.
+3. Mỗi 10 giây tiếng được chuyển thành văn bản. Có ai yêu cầu chuyển tiền thì trang bắt bạn xác minh qua kênh khác, dù khuôn mặt trông thật tới đâu.
 
-5. Tiếng của cuộc gọi được cắt thành từng đoạn 10 giây, chuyển thành văn bản (OpenAI) và kiểm tra bằng từ khóa cùng LLM. Có yêu cầu chuyển tiền thì trang mở hộp thoại bắt buộc xác minh qua kênh thứ hai, bất kể điểm khuôn mặt. Tiếng và lời nói không được lưu, nhưng có đi qua máy chủ OpenAI.
+Hình, tiếng và lời nói không được lưu. Tiếng có đi qua máy chủ OpenAI để chuyển thành văn bản.
 
-Trạng thái từng bước ở [TIEN_DO.md](TIEN_DO.md).
+## Tài liệu
 
-## Kết quả hiện có
+- [docs/bao_cao.md](docs/bao_cao.md): báo cáo 8 mục
+- [docs/kien_truc.md](docs/kien_truc.md): sơ đồ kiến trúc và luồng xử lý
+- [docs/slides.html](docs/slides.html): slide tóm tắt (tải về rồi mở bằng trình duyệt)
+- [TIEN_DO.md](TIEN_DO.md): nhật ký từng bước và mọi số đo
 
-Đo trên tập validation đã loại ảnh trùng với tập train (31.723 ảnh):
+## Kết quả chính
 
-| Mô hình | AUC | Bắt ảnh giả khi báo nhầm 1% |
-|---|---|---|
-| Baseline (EfficientNet-B0 đóng băng, chỉ học lớp cuối) | 0,866 | 25,8% |
-| Fine-tune cả mạng | 0,995 | 90,5% |
-
-Giới hạn đã đo được:
-
-- Ảnh bị thu nhỏ còn 96 px và nén JPEG mức 30 (mô phỏng cuộc gọi chất lượng kém): AUC giảm còn 0,869, chỉ bắt được 25,5% ảnh giả.
-- Khi tìm mặt rồi cắt lại như lúc chạy thật: tỷ lệ báo nhầm tăng từ 1,0% lên 6,6%.
-- Tập test chưa được dùng; các số trên đều là số validation.
-
-Số liệu đầy đủ, phân tích ca sai và các rủi ro ở [TIEN_DO.md](TIEN_DO.md).
-
-## Công nghệ
-
-| Phần | Lựa chọn |
+| Phần | Kết quả |
 |---|---|
-| Dữ liệu | Bộ Kaggle "Deepfake and Real Images" (nguồn gốc OpenForensics, CC BY 4.0): 190.335 ảnh mặt 256×256 |
-| Mô hình | EfficientNet-B0 (PyTorch, torchvision), xuất ONNX, chạy bằng ONNX Runtime trên CPU |
-| Tìm mặt | YuNet của OpenCV |
-| Giải thích | Grad-CAM tự viết bằng hook của PyTorch |
-| API | FastAPI |
-| Web | React, TypeScript, Tailwind CSS (Vite) |
+| Mô hình khuôn mặt, trên tập test | AUC 0,967 (baseline 0,832) |
+| Ở ngưỡng đang dùng, trên tập test | Báo nhầm 1,2% khung hình thật, bắt 56,1% khung hình giả |
+| Bắt yêu cầu chuyển tiền trong lời nói | 98,5%, hỏi thừa 2,4% (150 câu thoại giả lập) |
+| Độ trễ | 21 ms mỗi khung hình trên CPU; khoảng 12 giây cho lời nói |
+| Chi phí API | Khoảng 0,19 USD mỗi giờ gọi (ước tính) |
+
+Điểm yếu đã biết:
+
+- Hình bị nén nặng thì chỉ bắt được khoảng 23% khung hình giả.
+- Mô hình bỏ sót mặt giả của người da tối nhiều hơn (54,6% so với 38,2% ở người da sáng).
+- Chưa thử trên deepfake khác nguồn dữ liệu train và chưa thử trên cuộc gọi thật.
+
+Đây là đồ án học tập, không phải công cụ bảo mật. Cảnh báo chỉ là tín hiệu để bạn xác minh lại, không phải kết luận.
 
 ## Cài đặt
 
@@ -60,38 +52,27 @@ npm install
 cd ..
 ```
 
-Để train bằng GPU, cài `torch` và `torchvision` bản CUDA từ https://download.pytorch.org/whl/cu121 (xem dòng đầu của [requirements.txt](requirements.txt)).
+Repo không chứa dữ liệu, mô hình và khóa API, nên cần chuẩn bị thêm:
 
-Repo không chứa dữ liệu và file mô hình, nên cần chuẩn bị thêm hai thứ:
+- **Dữ liệu.** Tải bộ [Deepfake and Real Images](https://www.kaggle.com/datasets/manjilkarki/deepfake-and-real-images) và giải nén sao cho có `data/raw/deepfake_real_images/Dataset/` với ba thư mục `Train`, `Validation`, `Test`.
+- **Mô hình tìm mặt.** Tải `face_detection_yunet_2023mar.onnx` từ [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), đặt vào `models/`.
+- **Khóa OpenAI.** Sao chép `.env.example` thành `.env` và điền `OPENAI_API_KEY`. Không có khóa thì ứng dụng vẫn chạy, chỉ không kiểm tra lời nói.
+- **GPU (nếu train).** Cài `torch` và `torchvision` bản CUDA từ https://download.pytorch.org/whl/cu121.
 
-**Dữ liệu.** Tải bộ [Deepfake and Real Images](https://www.kaggle.com/datasets/manjilkarki/deepfake-and-real-images) và giải nén sao cho có đường dẫn:
+## Cách dùng
 
-```
-data/raw/deepfake_real_images/Dataset/Train
-data/raw/deepfake_real_images/Dataset/Validation
-data/raw/deepfake_real_images/Dataset/Test
-```
-
-**Mô hình tìm mặt.** Tải `face_detection_yunet_2023mar.onnx` từ [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) và đặt vào thư mục `models/`.
-
-## Cách sử dụng
-
-Mọi lệnh chạy từ thư mục gốc của repo.
+Mọi lệnh chạy từ thư mục gốc.
 
 ### 1. Train và xuất mô hình
 
 ```bash
-# Train (fine-tune cả mạng, 20.000 ảnh, 5 vòng; khoảng 21 phút trên GTX 1650)
-python src/model/train.py --mode finetune
-
-# Chấm trên validation và lưu ngưỡng cảnh báo vào models/detector.json
-python -m src.model.evaluate --name finetune --split Validation --save-threshold
-
-# Xuất sang ONNX để API dùng (models/detector.onnx)
-python -m src.model.export_onnx --name finetune
+python src/data/find_duplicates.py      # tìm ảnh trùng giữa các tập, để loại khi chấm
+python src/model/train.py --mode finetune --augment --name finetune_aug      # khoảng 24 phút trên GTX 1650
+python -m src.model.evaluate --name finetune_aug --split Validation --recrop --save-threshold   # chọn ngưỡng cảnh báo
+python -m src.model.export_onnx --name finetune_aug                          # xuất models/detector.onnx cho API
 ```
 
-Train bị ngắt giữa chừng thì chạy lại với `--resume`. Baseline để so sánh: `--mode frozen`.
+Train bị ngắt thì chạy lại với `--resume`. Baseline để so sánh: `--mode frozen`.
 
 ### 2. Chạy ứng dụng
 
@@ -102,34 +83,30 @@ cd ..
 uvicorn src.api:app
 ```
 
-Mở http://127.0.0.1:8000 bằng Chrome hoặc Edge. Ứng dụng có ba trang:
+Mở http://127.0.0.1:8000 bằng Chrome hoặc Edge. Có ba trang: **Cuộc gọi** (chia sẻ tab, webcam, hoặc phát một file video), **Đánh giá** (bảng kết quả thí nghiệm) và **Giám sát** (số liệu vận hành).
 
-- **Cuộc gọi**: bấm chia sẻ tab cuộc gọi, màn hình hoặc webcam, hoặc chọn một file video trên máy để phát. Trang hiện điểm, khung mặt và cảnh báo.
-- **Đánh giá**: bảng kết quả các lần train và chấm điểm.
-- **Giám sát**: số khung hình đã xử lý, tỷ lệ vượt ngưỡng, độ trễ, phân bố điểm.
-
-Chạy bằng Docker (cần có sẵn thư mục `models/` trước khi build; ảnh nặng khoảng 2,8 GB):
+Hoặc chạy bằng Docker (cần có thư mục `models/` trước khi build; ảnh nặng khoảng 2,8 GB):
 
 ```bash
 docker build -t deepfake-call .
 docker run -p 8000:8000 --env-file .env deepfake-call
 ```
 
-Khi phát triển giao diện, chạy API bằng lệnh `uvicorn` như trên và mở thêm một cửa sổ lệnh chạy `npm run dev` trong thư mục `web/`; các request `/api` được chuyển tiếp tới API. Cấu hình ở [web/.env.example](web/.env.example).
+Khi sửa giao diện: chạy `uvicorn` như trên, rồi chạy `npm run dev` trong `web/`.
 
-### 3. Các thí nghiệm khác
+### 3. Chạy lại các thí nghiệm
 
 ```bash
-python src/data/stats.py                # thống kê dữ liệu
-python src/data/find_duplicates.py      # tìm ảnh trùng giữa các tập
-python -m src.model.evaluate --name finetune --split Validation --degrade 96,30   # ảnh thu nhỏ và nén JPEG
-python -m src.model.evaluate --name finetune --split Validation --recrop          # tìm mặt rồi cắt lại
-python -m src.eval.error_analysis --name finetune                                 # phân tích ca sai
-python -m src.eval.skin_tone                                                      # báo nhầm theo nhóm màu da
-python -m src.model.quantize                                                      # bản 8 bit: AUC và độ trễ trước/sau
+python src/data/stats.py                                                          # thống kê dữ liệu
+python -m src.model.evaluate --name finetune_aug --split Test                     # chấm trên test
+python -m src.model.evaluate --name finetune_aug --split Validation --degrade 96,30   # ảnh thu nhỏ và nén JPEG
+python -m src.eval.error_analysis --name finetune_aug                             # phân tích ca sai
+python -m src.eval.skin_tone                                                      # sai số theo nhóm màu da
+python -m src.model.quantize                                                      # thử nén mô hình xuống 8 bit
+python -m src.scam.evaluate --split test                                          # từ khóa so với LLM (cần khóa OpenAI)
 ```
 
-Kết quả ghi vào thư mục `results/`, mỗi thí nghiệm một dòng JSON.
+Kết quả ghi vào thư mục `results/`.
 
 ### 4. Kiểm tra
 
@@ -141,19 +118,17 @@ cd web && npm run lint
 ## Cấu trúc thư mục
 
 ```
-src/data/      thống kê dữ liệu, kiểm tra ảnh trùng
-src/model/     train, đánh giá, Grad-CAM, xuất ONNX
-src/eval/      phân tích ca sai
+src/data/         thống kê dữ liệu, tìm ảnh trùng
+src/model/        train, đánh giá, Grad-CAM, xuất ONNX, nén 8 bit
+src/eval/         phân tích ca sai, sai số theo màu da
+src/scam/         sinh câu thoại, phân loại lời nói, đánh giá
 src/detector.py   tìm mặt và chấm điểm khi chạy thật
-src/api.py     API và phục vụ web đã build
-web/           giao diện React
-tests/         test Python
-results/       kết quả thí nghiệm
+src/api.py        API, phục vụ luôn web đã build
+web/              giao diện React
+tests/            test Python
+results/          kết quả thí nghiệm
+docs/             báo cáo, sơ đồ kiến trúc, slide
 ```
-
-## Lưu ý khi dùng
-
-Đây là đồ án học tập, không phải công cụ bảo mật. Mô hình có thể bỏ sót deepfake, nhất là khi hình ảnh cuộc gọi bị nén mạnh hoặc gặp loại deepfake chưa có trong dữ liệu train, và cũng có thể báo nhầm người thật. Cảnh báo chỉ là một tín hiệu để người dùng xác minh lại qua kênh khác, không phải kết luận.
 
 ## Nguồn dữ liệu
 

@@ -244,11 +244,11 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ✅ Dockerfile (`Dockerfile`, `.dockerignore`): build web bằng Node, chạy API bằng Python 3.11 với torch bản CPU, chép `models/` từ máy vào ảnh. Đã build và chạy thử container: ảnh nặng 2,76 GB; `/api/health`, trang web và `/api/results` trả về 200; `/api/frame` chấm được mặt (13–20 ms mỗi khung hình sau lần đầu 49 ms); khung hình vượt ngưỡng có heatmap (lần đầu mất 5,9 giây vì phải nạp torch); `/api/audio` trả 503 khi không truyền khóa API. Chưa thử `/api/audio` trong container với khóa thật, chưa thử trên máy khác
 
 ## Bước 7 — Nộp bài
-- 🔄 README giới thiệu và cách sử dụng (`README.md`): đã viết; chưa chạy thử lại từ đầu trên một máy sạch
-- ⬜ Sơ đồ kiến trúc + luồng end-to-end
-- ⬜ Tài liệu 8 mục
-- ⬜ Slide HTML
-- ⬜ Video demo
+- 🔄 README giới thiệu và cách sử dụng (`README.md`): đã viết và cập nhật kết quả tới hết bước 6; chưa chạy thử lại từ đầu trên một máy sạch
+- ✅ Sơ đồ kiến trúc + luồng end-to-end (`docs/kien_truc.md`, sơ đồ Mermaid): sơ đồ toàn hệ thống, đường đi của một khung hình và một đoạn tiếng, cách xử lý khi một phần hỏng. Chưa xem sơ đồ hiển thị trên GitHub
+- ✅ Tài liệu 8 mục (`docs/bao_cao.md`): đã viết lại cho ngắn gọn theo yêu cầu của người dùng, chi tiết để ở file này; số lấy từ `results/` và file này. Con số duy nhất từ bên ngoài là vụ Arup 25 triệu USD (theo trí nhớ, cần người dùng kiểm lại nguồn trước khi nộp); chi phí xử lý hiện tại của doanh nghiệp là giả định, ghi rõ trong tài liệu
+- ✅ Slide HTML (`docs/slides.html`): 11 slide, một file tự chứa, chuyển slide bằng phím mũi tên, có chế độ sáng và tối. Đã mở thử trên trình duyệt ở chiều rộng 914 px; chưa xem ở màn hình trình chiếu
+- ⬜ Video demo 8–12 phút (việc của người dùng)
 
 ## Rủi ro đã biết
 
