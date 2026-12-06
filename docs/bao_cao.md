@@ -8,7 +8,7 @@ Số đo chi tiết của từng thí nghiệm nằm ở [TIEN_DO.md](../TIEN_DO
 
 ## 1. Bài toán
 
-Kẻ lừa đảo dùng deepfake giả làm lãnh đạo trong cuộc họp video để bảo nhân viên chuyển tiền. Năm 2024, một nhân viên tài chính của Arup ở Hồng Kông đã chuyển khoảng 25 triệu USD sau một cuộc họp như vậy.
+Kẻ lừa đảo dùng deepfake giả làm lãnh đạo trong cuộc họp video để bảo nhân viên chuyển tiền. Năm 2024, một nhân viên tài chính của Arup ở Hồng Kông đã chuyển khoảng 25 triệu USD (200 triệu đô la Hồng Kông) sau một cuộc họp như vậy ([SCMP](https://scmp.com/news/hong-kong/law-and-crime/article/3263151/uk-multinational-arup-confirmed-victim-hk200-million-deepfake-scam-used-digital-version-cfo-dupe)).
 
 Người bị nhắm tới là kế toán, tài chính, trợ lý. Hiện họ chỉ dựa vào mắt, tai và quy trình duyệt chi, trong khi kẻ lừa đảo luôn ép làm gấp, đòi giữ kín và bảo bỏ qua quy trình. Tôi không có số liệu khảo sát của một công ty cụ thể.
 
