@@ -11,8 +11,9 @@ interface CallReadingsProps {
 /** Số liệu của lần chấm gần nhất: điểm, ngưỡng, số khuôn mặt, độ trễ, tình trạng âm thanh. */
 export default function CallReadings({ reading, audioNote }: CallReadingsProps) {
   const rows: [string, string][] = [
-    [`Điểm (trung bình ${config.scoreWindow} khung hình)`, reading?.mean != null ? formatScore(reading.mean, 2) : '–'],
-    ['Ngưỡng cảnh báo', reading ? formatScore(reading.threshold, 2) : '–'],
+    ['Điểm khung hình gần nhất', reading?.score != null ? formatScore(reading.score, 4) : '–'],
+    ['Ngưỡng cảnh báo', reading ? formatScore(reading.threshold, 4) : '–'],
+    [`Khung hình vượt ngưỡng (cảnh báo từ ${config.alertFrames})`, reading ? `${reading.suspectFrames} / ${config.scoreWindow}` : '–'],
     ['Số khuôn mặt', reading ? String(reading.faces) : '–'],
     ['Độ trễ', reading ? `${reading.latencyMs} ms` : '–'],
     ['Âm thanh', audioNote],

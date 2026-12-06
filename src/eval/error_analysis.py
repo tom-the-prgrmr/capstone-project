@@ -7,6 +7,7 @@ báo nhầm (ảnh thật bị báo giả) và bỏ sót (ảnh giả không b�
 Kết quả ghi vào results/error_analysis.json. Ảnh hưởng của nén xem ở results/detector_eval.jsonl (--degrade).
 """
 import argparse
+import sys
 import json
 from pathlib import Path
 
@@ -16,7 +17,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from src.detector import make_face_detector
-from src.model.evaluate import clean_threshold
+from src.model.evaluate import saved_threshold
 from src.model.train import DATA_DIR, MODEL_DIR, VAL_TRANSFORM, build_model, load_split, predict
 
 OUTPUT_PATH = Path("results/error_analysis.json")
@@ -52,6 +53,7 @@ def error_rates_by_quartile(values: np.ndarray, is_fake: np.ndarray, flagged: np
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows: in tiếng Việt qua ống dẫn hỏng nếu để cp1252
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True)
     parser.add_argument("--workers", type=int, default=4)
@@ -62,7 +64,7 @@ def main() -> None:
     model.load_state_dict(torch.load(MODEL_DIR / f"detector_{args.name}_best.pt", map_location=device))
     data = load_split("Validation", VAL_TRANSFORM)
     scores, is_fake = predict(model, DataLoader(data, 64, num_workers=args.workers), device, use_amp=False)
-    threshold = clean_threshold(args.name)
+    threshold = saved_threshold(args.name)
     assert threshold is not None, "chưa có ngưỡng: chạy src.model.evaluate trên Validation trước"
     flagged = scores > threshold
 

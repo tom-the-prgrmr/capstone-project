@@ -1,11 +1,13 @@
 """API của hệ thống: uvicorn src.api:app
 
 /api/frame    nhận một khung hình, trả về điểm giả của từng khuôn mặt. Không lưu ảnh.
+/api/audio    nhận một đoạn tiếng, chuyển thành văn bản (OpenAI), trả về có yêu cầu chuyển tiền / dấu hiệu lừa đảo không. Không lưu tiếng và văn bản.
 /api/results  kết quả các lần train và chấm điểm (trang Đánh giá)
 /api/stats    số liệu vận hành tính từ log (trang Giám sát)
 Mọi đường dẫn khác trả về web React đã build ở web/dist.
 """
 import json
+import os
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -15,21 +17,27 @@ import cv2
 import numpy as np
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from dotenv import load_dotenv
 from fastapi.staticfiles import StaticFiles
+from openai import OpenAI, OpenAIError
 
 from src.detector import Detector
+from src.scam.classify import classify_keywords, classify_llm, decide
 
 LOG_PATH = Path("logs/requests.jsonl")
 RESULTS_DIR = Path("results")
 WEB_DIR = Path("web/dist")
 STATS_LAST_ROWS = 5000  # trang Giám sát chỉ tính trên các request gần nhất
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 10 giây tiếng webm/opus chỉ khoảng 100 KB
 state: dict = {}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     state["detector"] = Detector()
+    load_dotenv()
+    state["openai"] = OpenAI() if os.getenv("OPENAI_API_KEY") else None
     LOG_PATH.parent.mkdir(exist_ok=True)
     yield
 
@@ -58,6 +66,35 @@ def check_frame(file: UploadFile) -> dict:
     latency_ms = round((time.perf_counter() - started) * 1000)
     log_request({"endpoint": "frame", "faces": len(faces), "max_score": max_score, "latency_ms": latency_ms})
     return {"faces": faces, "max_score": max_score, "threshold": detector.threshold, "latency_ms": latency_ms}
+
+
+def transcribe(client: OpenAI, data: bytes, filename: str) -> str:
+    model = os.getenv("OPENAI_TRANSCRIBE_MODEL") or "gpt-4o-mini-transcribe"  # để trống trong .env cũng dùng mặc định
+    return client.audio.transcriptions.create(model=model, file=(filename, data), language="vi").text
+
+
+@app.post("/api/audio")
+def check_audio(file: UploadFile) -> dict:
+    started = time.perf_counter()
+    client = state["openai"]
+    if client is None:
+        raise HTTPException(503, "Chưa cấu hình OPENAI_API_KEY nên không kiểm tra được lời nói")
+    data = file.file.read(MAX_AUDIO_BYTES + 1)
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "Đoạn tiếng lớn hơn 2 MB")
+    try:
+        text = transcribe(client, data, file.filename or "chunk.webm").strip()
+    except OpenAIError as error:
+        raise HTTPException(502, "Không chuyển được tiếng thành văn bản") from error
+    try:
+        llm = classify_llm(client, text) if text else None
+    except (OpenAIError, ValueError, KeyError, TypeError):
+        llm = None  # LLM lỗi hoặc trả lời sai dạng: vẫn còn từ khóa
+    decision = decide(classify_keywords(text), llm)
+    latency_ms = round((time.perf_counter() - started) * 1000)
+    # chỉ ghi quyết định, không ghi tiếng và không ghi văn bản
+    log_request({"endpoint": "audio", **decision, "llm_ok": llm is not None, "latency_ms": latency_ms})
+    return {"text": text, **decision, "llm_ok": llm is not None, "latency_ms": latency_ms}
 
 
 @app.get("/api/health")

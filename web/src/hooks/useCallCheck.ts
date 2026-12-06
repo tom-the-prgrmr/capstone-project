@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { config } from '../config'
-import { checkFrame } from '../lib/api'
+import { checkAudio, checkFrame } from '../lib/api'
+import type { AudioResult } from '../lib/api'
 import { drawFaces } from '../lib/drawFaces'
-import type { CallReading, CallStatus } from '../types/call'
+import type { CallReading, CallStatus, TranscriptLine } from '../types/call'
 
+const AUDIO_ON = 'Đang kiểm tra lời nói (tiếng được gửi tới OpenAI để chuyển thành văn bản, không lưu lại)'
 const IDLE: CallStatus = { kind: 'idle', text: 'Chưa kiểm tra' }
 const ALERT_TEXT = 'CẢNH BÁO: khuôn mặt có dấu hiệu bị làm giả. Hãy xác minh người gọi qua kênh khác. Vùng tô đỏ là nơi mô hình dựa vào nhiều nhất, không phải bằng chứng.'
 
@@ -17,14 +19,19 @@ export function useCallCheck() {
   const grabRef = useRef<HTMLCanvasElement | null>(null)
   const recentRef = useRef<number[]>([])
   const busyRef = useRef(false)
+  const audioRef = useRef<MediaStream | null>(null)
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState<CallStatus>(IDLE)
   const [reading, setReading] = useState<CallReading | null>(null)
   const [audioNote, setAudioNote] = useState('–')
+  /** Đoạn lời nói gần nhất có yêu cầu chuyển tiền; khác null thì hộp thoại xác minh đang mở */
+  const [transcript, setTranscript] = useState<TranscriptLine[]>([])
+  const [verification, setVerification] = useState<AudioResult | null>(null)
 
   const stop = useCallback(() => {
     setRunning(false)
     setStatus(IDLE)
+    audioRef.current = null
     const video = videoRef.current
     if (video) {
       if (video.srcObject instanceof MediaStream) video.srcObject.getTracks().forEach((track) => track.stop())
@@ -64,15 +71,17 @@ export function useCallCheck() {
           recentRef.current = []
           setStatus({ kind: 'problem', text: 'Không thấy khuôn mặt đủ lớn để kiểm tra' })
         } else {
+          // Đếm khung hình vượt ngưỡng chứ không lấy trung bình: điểm của mô hình dồn sát 0 và 1,
+          // nên một khung hình thấp kéo trung bình xuống dưới ngưỡng dù bốn khung hình còn lại đều vượt.
           // shortcut: gộp theo điểm cao nhất của cả khung hình, chưa theo dõi riêng từng người; nâng cấp khi cần biết ai bị nghi
           recentRef.current = [...recentRef.current, result.max_score].slice(-config.scoreWindow)
         }
         const recent = recentRef.current
-        const mean = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null
-        const alert = mean !== null && mean >= result.threshold
+        const suspectFrames = recent.filter((score) => score >= result.threshold).length
+        const alert = suspectFrames >= config.alertFrames
         if (overlayRef.current) drawFaces(overlayRef.current, grab.width, grab.height, result, alert)
-        setReading({ mean, threshold: result.threshold, faces: result.faces.length, latencyMs: result.latency_ms })
-        if (mean !== null) {
+        setReading({ score: result.max_score, suspectFrames, threshold: result.threshold, faces: result.faces.length, latencyMs: result.latency_ms })
+        if (recent.length) {
           setStatus(alert ? { kind: 'alert', text: ALERT_TEXT } : { kind: 'ok', text: 'Chưa thấy dấu hiệu làm giả' })
         }
       } catch (error) {
@@ -89,6 +98,46 @@ export function useCallCheck() {
     }
   }, [running])
 
+  // Cắt tiếng thành từng đoạn, mỗi đoạn là một file hoàn chỉnh (ghi xong thì dừng rồi ghi đoạn mới), gửi đi kiểm tra lời nói.
+  useEffect(() => {
+    const stream = audioRef.current
+    if (!running || !stream) return
+    let active = true
+    let timer = 0
+    let recorder: MediaRecorder
+
+    const record = () => {
+      recorder = new MediaRecorder(stream)
+      recorder.ondataavailable = async (event) => {
+        if (!active || event.data.size === 0) return
+        try {
+          const result = await checkAudio(event.data)
+          if (!active) return
+          setAudioNote(result.llm_ok ? AUDIO_ON : `${AUDIO_ON} (LLM lỗi, tạm dùng từ khóa)`)
+          if (result.text) {
+            const line = { time: new Date().toLocaleTimeString('vi-VN'), text: result.text, flagged: result.verify_required }
+            setTranscript((lines) => [...lines, line].slice(-config.transcriptLines))
+          }
+          if (result.verify_required) setVerification(result)
+        } catch (error) {
+          if (active) setAudioNote(`Chưa kiểm tra được lời nói: ${(error as Error).message}`)
+        }
+      }
+      recorder.onstop = () => {
+        if (active) record()
+      }
+      recorder.start()
+      timer = window.setTimeout(() => recorder.stop(), config.audioChunkMs)
+    }
+
+    record()
+    return () => {
+      active = false
+      clearTimeout(timer)
+      if (recorder.state !== 'inactive') recorder.stop()
+    }
+  }, [running])
+
   const start = useCallback(
     async (getSource: () => Promise<MediaStream | string>) => {
       stop()
@@ -98,21 +147,23 @@ export function useCallCheck() {
         if (typeof source === 'string') {
           video.src = source
           video.loop = true
-          setAudioNote('Clip phát lại: chỉ đang kiểm tra hình')
         } else {
           video.srcObject = source
-          setAudioNote(
-            source.getAudioTracks().length > 0 ? 'Có tiếng (phần kiểm tra lời nói chưa bật)' : 'Không có tiếng: chỉ đang kiểm tra hình',
-          )
           // người dùng bấm "Dừng chia sẻ" của trình duyệt
           source.getVideoTracks()[0].addEventListener('ended', stop)
         }
         await video.play()
+        // clip: lấy tiếng từ chính thẻ video (captureStream chưa có trong kiểu của TypeScript)
+        const heard = typeof source === 'string' ? (video as HTMLVideoElement & { captureStream(): MediaStream }).captureStream() : source
+        const hasAudio = heard.getAudioTracks().length > 0
+        audioRef.current = hasAudio ? new MediaStream(heard.getAudioTracks()) : null
+        setAudioNote(hasAudio ? AUDIO_ON : 'Không có tiếng: chỉ đang kiểm tra hình')
       } catch (error) {
         setStatus({ kind: 'problem', text: `Không lấy được hình: ${(error as Error).message}` })
         return
       }
       recentRef.current = []
+      setTranscript([])
       setReading(null)
       setStatus({ kind: 'checking', text: 'Đang kiểm tra…' })
       setRunning(true)
@@ -124,5 +175,7 @@ export function useCallCheck() {
   const startWebcam = useCallback(() => start(() => navigator.mediaDevices.getUserMedia({ video: true })), [start])
   const startClip = useCallback((file: File) => start(async () => URL.createObjectURL(file)), [start])
 
-  return { videoRef, overlayRef, running, status, reading, audioNote, startShare, startWebcam, startClip, stop }
+  const dismissVerification = useCallback(() => setVerification(null), [])
+
+  return { videoRef, overlayRef, running, status, reading, audioNote, transcript, verification, dismissVerification, startShare, startWebcam, startClip, stop }
 }

@@ -8,6 +8,7 @@
 Hai chế độ chỉ khác một điểm: thân mạng có được học hay không.
 """
 import argparse
+import sys
 import io
 import json
 import random
@@ -112,6 +113,7 @@ def evaluate(model, loader, device, use_amp) -> dict:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows: in tiếng Việt qua ống dẫn hỏng nếu để cp1252
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["frozen", "finetune"], required=True)
     parser.add_argument("--name", help="tên lần chạy, mặc định bằng --mode")

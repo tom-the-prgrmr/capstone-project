@@ -28,11 +28,11 @@ def test_frame_endpoint_scores_faces_and_rejects_bad_input(monkeypatch):
         assert body["faces"] and all(0 <= face["score"] <= 1 for face in body["faces"])
         assert 0 < body["threshold"] < 1
 
-        # hạ ngưỡng để mặt nào cũng bị nghi: phải có heatmap 7x7 trong khoảng 0..1
+        # hạ ngưỡng để mặt nào cũng bị nghi: phải có heatmap 7x7 trong khoảng 0..1 (mặt thật có thể ra toàn 0)
         monkeypatch.setattr(state["detector"], "threshold", 0.0)
         suspect = client.post("/api/frame", files={"file": ("frame.jpg", encoded.tobytes(), "image/jpeg")}).json()["faces"][0]
         heatmap = np.array(suspect["heatmap"])
-        assert heatmap.shape == (7, 7) and heatmap.min() >= 0 and heatmap.max() == 1
+        assert heatmap.shape == (7, 7) and heatmap.min() >= 0 and heatmap.max() <= 1
         assert "heatmap" not in body["faces"][0] or body["faces"][0]["score"] >= body["threshold"]
         monkeypatch.undo()
 

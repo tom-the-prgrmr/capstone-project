@@ -9,8 +9,8 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ không làm 
 ## Sản phẩm cuối cùng làm gì
 
 1. Người dùng mở trang web cạnh cuộc gọi, bấm chia sẻ tab cuộc gọi (Meet, Teams web, Zoom web) hoặc cả màn hình.
-2. Trang gửi lên API mỗi giây một khung hình; API tìm từng khuôn mặt, chấm điểm giả, gộp điểm 5 khung hình gần nhất.
-3. Điểm vượt ngưỡng → cảnh báo đỏ kèm heatmap chỉ vùng mặt đáng ngờ.
+2. Trang gửi lên API mỗi giây một khung hình; API tìm từng khuôn mặt và chấm điểm giả.
+3. Ít nhất 3 trong 5 khung hình gần nhất vượt ngưỡng → cảnh báo đỏ kèm heatmap chỉ vùng mặt đáng ngờ.
 4. Tiếng của cuộc gọi được chuyển thành văn bản theo đoạn 10 giây và kiểm tra kịch bản lừa đảo ("chuyển gấp", "giữ bí mật").
 5. Lời nói có yêu cầu chuyển tiền → bắt buộc xác minh qua kênh thứ hai, bất kể điểm khuôn mặt.
 
@@ -20,11 +20,11 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ không làm 
 |---|---|
 | Dữ liệu train | Bộ Kaggle "Deepfake and Real Images" (nguồn gốc OpenForensics): 190.335 ảnh mặt 256×256, cân bằng thật/giả, chia sẵn train/validation/test |
 | Dữ liệu test khác nguồn | Một bộ video: Celeb-DF hoặc FaceForensics++ (đơn xin chính thức) hoặc DFDC từ trang của Meta. Nếu không bộ nào kịp: clip tự quay, ghi rõ chỉ là minh họa |
-| Mô hình | EfficientNet-B0 (torchvision), đầu ra là xác suất ảnh giả |
+| Mô hình | EfficientNet-B0 (torchvision), đầu ra là xác suất ảnh giả. Bản đang phục vụ: fine-tune + augmentation kiểu video call (`finetune_aug`) |
 | Tìm mặt khi chạy thật | YuNet có sẵn trong OpenCV; chấm từng mặt nếu khung hình có nhiều người |
-| Ngưỡng cảnh báo | Chọn trên tập validation sao cho báo nhầm 1% ảnh thật; không chỉnh trên tập test |
+| Ngưỡng cảnh báo | Chọn trên tập validation đã tìm mặt rồi cắt lại như khi chạy thật, sao cho báo nhầm 1% ảnh thật; không chỉnh trên tập test. Cảnh báo khi ít nhất 3 trong 5 khung hình gần nhất vượt ngưỡng |
 | Heatmap | Grad-CAM tự viết bằng hook của PyTorch, chỉ tính khi có cảnh báo |
-| Giọng nói → văn bản | API chuyển giọng nói của OpenAI |
+| Giọng nói → văn bản | API chuyển giọng nói của OpenAI (`gpt-4o-mini-transcribe`), đoạn 10 giây |
 | Kịch bản lừa đảo | Baseline từ khóa so với LLM (gpt-4o-mini); khoảng 300 câu thoại tự sinh, ghi rõ là giả lập |
 | Màu da | Ước lượng tự động từ điểm ảnh vùng da (chỉ số ITA), chia 3 nhóm; mức tham khảo |
 | Phục vụ | ONNX Runtime trên CPU; FastAPI; web React + TypeScript + Tailwind CSS (Vite, React Router), FastAPI phục vụ bản build |
@@ -35,7 +35,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ không làm 
 ```
 src/data/      thống kê dữ liệu, kiểm tra trùng lặp
 src/model/     train, đánh giá (validation/test, ảnh nén, cắt lại), Grad-CAM, xuất ONNX
-src/scam/      sinh câu thoại, từ khóa, LLM
+src/scam/      generate.py (sinh câu thoại), classify.py (từ khóa, LLM, quy tắc gộp), evaluate.py (so sánh)
 src/eval/      phân tích lỗi (error_analysis.py), màu da
 src/api.py     /api/frame, /api/audio, /api/stats, /api/results
 web/           React + TypeScript + Tailwind CSS (Vite), giao diện liquid glass
@@ -45,9 +45,9 @@ web/           React + TypeScript + Tailwind CSS (Vite), giao diện liquid glas
   src/pages/                     mỗi trang một file, chỉ ghép component
   src/components/ui/             component dùng chung: Button, GlassCard, StatTile, DataTable, LoadState, icons
   src/components/layout/         AppLayout, PageHeader
-  src/components/call/           CallControls, CallStage, CallStatusBanner, CallReadings
+  src/components/call/           CallControls, CallStage, CallStatusBanner, CallReadings, CallTranscript, VerifyDialog
   src/components/monitoring/     ScoreHistogram
-  src/hooks/                     useCallCheck (lấy hình, gửi chấm điểm, trạng thái cảnh báo), useFetch
+  src/hooks/                     useCallCheck (lấy hình và tiếng, gửi chấm điểm, trạng thái cảnh báo), useFetch
   src/lib/, src/types/           gọi API, định dạng số, vẽ khung mặt; kiểu dữ liệu
 tests/
 results/       mỗi thí nghiệm một dòng JSON
@@ -75,8 +75,8 @@ Cùng dữ liệu, cùng seed, mỗi lần đổi một biến; kết quả ghi 
 - ✅ So hai lần chạy trên toàn bộ validation đã loại ảnh trùng (31.723 ảnh, `src/model/evaluate.py` → `results/detector_eval.jsonl`), AUC / tỷ lệ bắt ảnh giả khi báo nhầm 1%:
   - Baseline 0,866 / 25,8%
   - Fine-tune 0,995 / 90,5%
-- 🔄 Quyết định có train lại trên toàn bộ 140.002 ảnh hay không: chưa train; chờ kết quả trên ảnh nén ở bước 4 (mỗi lần train toàn bộ mất khoảng 2,5 giờ)
-- ✅ Chọn ngưỡng cảnh báo trên validation: 0,814 cho mô hình fine-tune (`models/detector.json`)
+- 🔄 Quyết định có train lại trên toàn bộ 140.002 ảnh hay không: chưa train. Bước 4 đã có kết quả trên ảnh nén: nếu train thì nên train bản có augmentation (ước tính khoảng 2,75 giờ, suy từ 23,5 phút cho 20.000 ảnh). Chờ người dùng quyết định
+- ✅ Chọn ngưỡng cảnh báo trên validation: 0,814 cho mô hình fine-tune. Đã thay ở bước 4 bằng mô hình và ngưỡng mới (`models/detector.json`)
 
 Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối bước 4.
 
@@ -84,12 +84,12 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ✅ Xuất ONNX (`src/model/export_onnx.py`): lệch logit lớn nhất so với PyTorch 9e-5 trên 65 ảnh validation
 - ✅ Tìm mặt và chấm điểm khi chạy thật (`src/detector.py`): cắt hình vuông cạnh 2 × chiều cao khung mặt, tỷ lệ đo từ 600 ảnh train; khoảng 9 ms mỗi ảnh trên CPU
 - ✅ FastAPI `/api/frame` (`src/api.py`): ảnh → tìm mặt → điểm từng mặt; có test (`tests/test_api.py`)
-- 🔄 Trang Cuộc gọi (`web/src/pages/CallPage.tsx`): chia sẻ tab hoặc màn hình, webcam, phát clip; gửi 1 khung hình mỗi giây, hiện điểm, khung mặt và cảnh báo. Đã thử bản React trên trình duyệt bằng nút phát clip với hai clip dựng từ ảnh validation: clip toàn mặt giả báo đỏ suốt 16 giây, clip toàn mặt thật không báo lần nào (điểm trung bình cao nhất 0,42, tức có vài khung hình lẻ bị chấm cao nhưng cửa sổ 5 khung hình giữ lại). Chưa thử webcam và chia sẻ cuộc gọi, vì cần người và cuộc gọi thật
+- 🔄 Trang Cuộc gọi (`web/src/pages/CallPage.tsx`): chia sẻ tab hoặc màn hình, webcam, phát clip; gửi 1 khung hình mỗi giây, hiện điểm, khung mặt và cảnh báo (quy tắc cảnh báo đã đổi ở bước 4). Đã thử bản React trên trình duyệt bằng nút phát clip với hai clip dựng từ ảnh validation: clip toàn mặt giả báo đỏ suốt 16 giây, clip toàn mặt thật không báo lần nào (điểm trung bình cao nhất 0,42, tức có vài khung hình lẻ bị chấm cao nhưng cửa sổ 5 khung hình giữ lại). Chưa thử webcam và chia sẻ cuộc gọi, vì cần người và cuộc gọi thật
 - ⬜ Thử với một cuộc gọi thật; đo tỷ lệ báo nhầm trên khung hình của người thật qua webcam (cần người dùng)
 - Phát hiện khi thử cả luồng trên 1.269 ảnh validation: chấm thẳng cả ảnh thì AUC 0,994, báo nhầm 1,2%, bắt 91,7%; qua bước tìm mặt rồi cắt lại thì AUC 0,964, báo nhầm 5,3%, bắt 84,1%. Mô hình nhạy với cách cắt khung quanh mặt → đưa vào bước 4 (augmentation cắt lệch và đổi tỷ lệ).
 
 ## Bước 4 — Giải thích, phân tích lỗi và cải tiến
-- ✅ Grad-CAM (`src/model/gradcam.py`): `/api/frame` trả thêm heatmap 7×7 cho mặt vượt ngưỡng, trang Cuộc gọi tô heatmap khi đang cảnh báo. Có test cho API; đã xem trên trình duyệt với clip dựng từ ảnh giả của validation: heatmap hiện đúng trên khung mặt. Khung hình có heatmap mất 460–850 ms (so với khoảng 9 ms khi chỉ chấm điểm), đo lúc máy đang train nên CPU bị chia sẻ; cần đo lại khi máy rảnh
+- ✅ Grad-CAM (`src/model/gradcam.py`): `/api/frame` trả thêm heatmap 7×7 cho mặt vượt ngưỡng, trang Cuộc gọi tô heatmap khi đang cảnh báo. Có test cho API; đã xem trên trình duyệt với clip dựng từ ảnh giả của validation: heatmap hiện đúng trên khung mặt. Khung hình có heatmap mất 460–850 ms khi đo lúc máy đang train; số đo lại khi máy rảnh ở mục đổi mô hình bên dưới
 - ✅ Đo trên validation bị thu nhỏ và nén JPEG để mô phỏng Zoom/Meet/Teams, và trên ảnh được tìm mặt rồi cắt lại như khi chạy thật (`src/model/evaluate.py --degrade CẠNH,CHẤT_LƯỢNG --recrop` → `results/detector_eval.jsonl`). Mô hình fine-tune, 31.723 ảnh, ngưỡng 0,814 giữ nguyên:
 
   | Điều kiện | AUC | Bắt ảnh giả khi báo nhầm 1% | Báo nhầm tại ngưỡng | Bắt ảnh giả tại ngưỡng |
@@ -113,21 +113,98 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
   - Ảnh mờ là chỗ yếu nhất: nhóm mờ nhất bỏ sót 24% ảnh giả, gấp 4 lần các nhóm còn lại. Khớp với kết quả trên ảnh nén.
   - Cỡ mặt lệch theo nhãn ngay trong dữ liệu: nhóm mặt nhỏ nhất có 6.106 ảnh thật và 1.713 ảnh giả, nhóm mặt to nhất có 552 ảnh thật và 7.267 ảnh giả. Mô hình có dấu hiệu dựa vào cỡ mặt: mặt càng to càng dễ bị báo giả (báo nhầm 0,4% → 5,8%), mặt càng nhỏ càng dễ lọt (bỏ sót 4,7% → 18,8%). Đây là lời giải thích hợp lý cho việc báo nhầm tăng khi cắt lại khung mặt, chưa kiểm chứng riêng.
   - Độ sáng và độ nghiêng ảnh hưởng ít. 448 ảnh YuNet không tìm thấy mặt (50 thật, 398 giả): bỏ sót 29,6%.
-- ⬜ Cải tiến: train lại với augmentation nén JPEG, giảm độ phân giải, cắt lệch và đổi tỷ lệ khung mặt; so trước/sau trên tập validation
-- ⬜ Chạy tập test một lần cho cả ba mô hình (baseline, fine-tune, fine-tune + augmentation), bản gốc và bản nén → số liệu cuối
-- ⬜ Đo trên bộ video khác nguồn, theo khung hình và theo cả cuộc gọi
+- ✅ Cải tiến: train lại với augmentation kiểu video call (`src/model/train.py --mode finetune --augment --name finetune_aug`): khung cắt lệch và to nhỏ 0,8–1,25 lần, một nửa số ảnh bị thu nhỏ còn 64–256 px rồi nén JPEG chất lượng 30–90. Cùng 20.000 ảnh, cùng seed với bản fine-tune.
+  - Train 5 vòng mất 23,5 phút (bản fine-tune: 21 phút); GPU cao nhất 72°C, không lần nào phải tạm nghỉ.
+  - Trên 5.000 ảnh validation sau mỗi vòng, tốt nhất ở vòng 4: AUC 0,9956, bắt 92,7% ảnh giả khi báo nhầm 1% (bản fine-tune: 0,9951 / 90,3%). Vòng 5 giảm còn 0,9945 / 89,7%.
+  - Lần chạy đầu hỏng ngay dòng đầu tiên: Windows không in được tiếng Việt khi output đi qua ống dẫn (cp1252). Chạy lại với `PYTHONUTF8=1`.
+  - So trước/sau trên toàn bộ validation (31.723 ảnh). Mỗi mô hình dùng ngưỡng riêng chọn trên bản gốc: fine-tune 0,814, fine-tune + augmentation 0,601. Mỗi ô: fine-tune → fine-tune + augmentation.
+
+    | Điều kiện | AUC | Bắt ảnh giả khi báo nhầm 1% | Báo nhầm tại ngưỡng | Bắt ảnh giả tại ngưỡng |
+    |---|---|---|---|---|
+    | Bản gốc | 0,995 → 0,995 | 90,5% → 92,0% | 1,0% → 1,0% | 90,5% → 92,0% |
+    | Thu nhỏ 160 px, JPEG 60 | 0,980 → 0,991 | 74,0% → 85,7% | 0,4% → 1,5% | 63,2% → 88,7% |
+    | Thu nhỏ 96 px, JPEG 30 | 0,869 → 0,961 | 25,5% → 61,3% | 0,8% → 6,2% | 24,0% → 83,2% |
+    | Tìm mặt rồi cắt lại | 0,949 → 0,982 | không tính được → 58,6% | 6,6% → 5,2% | 80,3% → 92,6% |
+    | Thu nhỏ 96 px, JPEG 30 + cắt lại | 0,786 → 0,939 | 12,4% → 50,2% | 3,1% → 11,3% | 23,9% → 83,8% |
+
+  - Augmentation làm mô hình phân biệt tốt hơn ở mọi điều kiện (AUC tăng, rõ nhất khi nén nặng) và không làm tụt trên bản gốc. Nhưng ngưỡng chọn trên bản gốc không giữ được mức báo nhầm 1% khi điều kiện đổi: 5,2% khi cắt lại, 11,3% khi nén nặng + cắt lại. Phần còn thiếu là cách chọn ngưỡng, không phải khả năng phân biệt.
+- ✅ Chạy tập test một lần cho cả ba mô hình (`src/model/evaluate.py --split Test` → `results/detector_eval.jsonl`): 10.714 ảnh sau khi loại ảnh trùng, 49,7% là ảnh giả. Ngưỡng của từng mô hình giữ nguyên như đã chọn trên validation bản gốc (baseline 0,915, fine-tune 0,814, fine-tune + augmentation 0,601).
+
+  | Mô hình | Điều kiện | AUC | Bắt ảnh giả khi báo nhầm 1% | Báo nhầm tại ngưỡng | Bắt ảnh giả tại ngưỡng |
+  |---|---|---|---|---|---|
+  | Baseline | Bản gốc | 0,832 | 24,5% | 1,2% | 25,8% |
+  | Baseline | Thu nhỏ 96 px, JPEG 30 | 0,756 | 16,2% | 0,1% | 1,3% |
+  | Baseline | Tìm mặt rồi cắt lại | 0,722 | 7,5% | 0,8% | 6,2% |
+  | Fine-tune | Bản gốc | 0,955 | 49,0% | 10,4% | 87,0% |
+  | Fine-tune | Thu nhỏ 96 px, JPEG 30 | 0,796 | 18,8% | 1,7% | 24,0% |
+  | Fine-tune | Tìm mặt rồi cắt lại | 0,881 | 19,0% | 17,3% | 77,4% |
+  | Fine-tune + augmentation | Bản gốc | 0,967 | 61,8% | 11,1% | 89,9% |
+  | Fine-tune + augmentation | Thu nhỏ 96 px, JPEG 30 | 0,936 | 51,2% | 8,6% | 80,1% |
+  | Fine-tune + augmentation | Tìm mặt rồi cắt lại | 0,954 | 53,4% | 15,9% | 91,2% |
+
+  - Thứ tự ba mô hình giống trên validation: fine-tune + augmentation tốt nhất ở cả ba điều kiện, và gần như không tụt khi nén hoặc cắt lại (AUC 0,967 / 0,936 / 0,954), trong khi bản fine-tune tụt mạnh (0,955 / 0,796 / 0,881).
+  - Tập test khó hơn validation rõ rệt dù cùng nguồn: trên bản gốc, AUC của hai bản fine-tune giảm từ 0,995 xuống 0,955–0,967, và báo nhầm tại ngưỡng tăng từ 1,0% lên 10–11%. Ngưỡng chọn trên validation không giữ được mức báo nhầm 1% trên test. Nguyên nhân chưa tìm hiểu; tỷ lệ ảnh giả của hai tập cũng khác nhau (validation 61,3%, test 49,7%).
+  - Không chỉnh gì theo kết quả này: ngưỡng và lựa chọn mô hình vẫn chỉ dựa trên validation.
+- ⬜ Đo trên bộ video khác nguồn, theo khung hình và theo cả cuộc gọi (chưa làm được: chưa có bộ video, xem bước 1)
+- ✅ Đổi mô hình đang phục vụ sang bản fine-tune + augmentation và chọn ngưỡng trên validation đã cắt lại (`src/model/evaluate.py --name finetune_aug --split Validation --recrop --save-threshold`, rồi `src/model/export_onnx.py --name finetune_aug`):
+  - Ngưỡng mới 0,9993 (cũ: 0,601 chọn trên bản gốc). ONNX lệch PyTorch nhiều nhất 1,3e-4 logit trên 65 ảnh validation.
+  - Fine-tune + augmentation trên validation (31.723 ảnh), tại ngưỡng 0,601 → 0,9993:
+
+    | Điều kiện | Báo nhầm | Bắt ảnh giả |
+    |---|---|---|
+    | Bản gốc | 1,0% → 0,08% | 92,0% → 61,5% |
+    | Tìm mặt rồi cắt lại (giống khi chạy thật) | 5,2% → 1,0% | 92,6% → 58,6% |
+    | Thu nhỏ 96 px, JPEG 30 | 6,2% → 0,03% | 83,2% → 23,1% |
+    | Thu nhỏ 96 px, JPEG 30 + cắt lại | 11,3% → 0,06% | 83,8% → 23,7% |
+
+  - Cái giá của báo nhầm 1%: trên từng khung hình, tỷ lệ bắt ảnh giả giảm từ 92,6% còn 58,6% (cắt lại), và còn khoảng 23% khi hình bị nén nặng. Điểm của mô hình dồn sát 0 và 1 nên ngưỡng phải lên tới 0,9993.
+  - Đổi cách gộp khung hình trên trang Cuộc gọi: từ "trung bình 5 khung hình vượt ngưỡng" sang "ít nhất 3 trong 5 khung hình vượt ngưỡng" (`web/src/config.ts`: `alertFrames`). Lý do: với ngưỡng 0,9993, một khung hình điểm 0,98 đủ kéo trung bình xuống dưới ngưỡng; thử trên clip 16 khung hình toàn mặt giả thì cách trung bình không báo lần nào dù 9 khung hình vượt ngưỡng.
+  - Thử lại trên trình duyệt với clip đó: có cảnh báo (4/5 khung hình vượt ngưỡng), heatmap hiện. 16 ảnh thật của validation đi qua cùng luồng: không ảnh nào vượt ngưỡng (cao nhất 0,88).
+  - Độ trễ đo lại khi máy rảnh (gọi thẳng bộ chấm điểm, không qua mạng): khoảng 21 ms mỗi khung hình không có heatmap, khoảng 40 ms khi có heatmap; lần có heatmap đầu tiên mất 3,9 giây vì phải nạp bản PyTorch của mô hình.
+  - Chưa chấm lại tập test với ngưỡng mới (tập test đã chạy một lần; chờ người dùng quyết định có chạy lại không).
+  - Ghi nhận khi thử: YuNet có lúc nhận nhầm vùng tóc thành khuôn mặt, và vùng đó bị chấm điểm giả 1,00.
 
 ## Bước 5 — Kịch bản lừa đảo (NLP/LLM)
-- ⬜ Sinh khoảng 300 câu thoại (lừa đảo và họp bình thường), chia dev/test
-- ⬜ Baseline từ khóa
-- ⬜ LLM phân loại; so F1, tỷ lệ bắt và báo nhầm với baseline → `results/scam.jsonl`
-- ⬜ `/api/audio`: đoạn tiếng → văn bản → nhãn
-- ⬜ Quy tắc xác minh kênh thứ hai khi có yêu cầu chuyển tiền, có test; hộp thoại trên trang Cuộc gọi
+- ✅ Sinh 300 câu thoại giả lập bằng gpt-4o-mini (`src/scam/generate.py` → `data/scam/utterances.jsonl`), chia đôi dev/test theo từng nhóm. Nhãn do nhóm kịch bản quyết định, không do mô hình tự gán:
+
+  | Nhóm | Số câu | Lừa đảo | Yêu cầu chuyển tiền |
+  |---|---|---|---|
+  | Giả danh, ép chuyển tiền | 90 | có | có |
+  | Giả danh, đòi OTP/mật khẩu/giữ kín, không nhắc chuyển tiền | 30 | có | không |
+  | Yêu cầu chuyển tiền đúng quy trình | 40 | không | có |
+  | Họp có nhắc tới tiền nhưng không ai yêu cầu chuyển | 60 | không | không |
+  | Họp bình thường, không liên quan tới tiền | 80 | không | không |
+
+  Giới hạn: đây không phải lời nói từ cuộc gọi thật, và câu thoại do chính họ mô hình sẽ phân loại nó viết ra, nên điểm của LLM trên bộ này lạc quan hơn thực tế.
+- ✅ Baseline từ khóa (`src/scam/classify.py`: `classify_keywords`): hai danh sách từ, một cho yêu cầu chuyển tiền, một cho dấu hiệu ép buộc/giữ kín
+- ✅ LLM phân loại (gpt-4o-mini, nhiệt độ 0) và so với baseline (`src/scam/evaluate.py` → `results/scam.jsonl`). Tập test, 150 câu (60 câu lừa đảo, 65 câu có yêu cầu chuyển tiền):
+
+  | Cách | Nhãn | F1 | Tỷ lệ bắt | Báo nhầm |
+  |---|---|---|---|---|
+  | Từ khóa | Lừa đảo | 0,780 | 76,7% | 13,3% |
+  | LLM | Lừa đảo | 0,957 | 93,3% | 1,1% |
+  | Từ khóa | Yêu cầu chuyển tiền | 0,825 | 72,3% | 2,4% |
+  | LLM | Yêu cầu chuyển tiền | 0,976 | 95,4% | 0,0% |
+  | Gộp (hệ thống dùng) | Yêu cầu chuyển tiền | 0,977 | 98,5% | 2,4% |
+
+  - Trên dev (150 câu): từ khóa F1 0,748 (lừa đảo) / 0,821 (chuyển tiền); LLM 0,983 / 1,000; gộp 0,992 cho chuyển tiền với tỷ lệ bắt 100%.
+  - Từ khóa báo nhầm lừa đảo ở 13% câu bình thường, hầu hết do từ "gấp" trong ngữ cảnh công việc ("chi phí gấp", "gấp đôi"), và bỏ sót các câu nói vòng vo.
+  - LLM bỏ sót 4 câu lừa đảo trên test, đều là câu ép chuyển tiền nói nhẹ nhàng, không có từ ép buộc rõ ràng. Cả 4 câu vẫn được nhận là yêu cầu chuyển tiền nên vẫn bị bắt xác minh.
+  - LLM mất khoảng 25 giây cho 150 câu khi gọi 8 luồng song song (khoảng 1,3 giây mỗi câu).
+- ✅ Quy tắc gộp của hệ thống (`decide`), chỉnh trên dev: yêu cầu chuyển tiền lấy hợp của từ khóa và LLM (bỏ sót tốn kém hơn hỏi thừa); dấu hiệu lừa đảo tin LLM, chỉ dùng từ khóa khi LLM lỗi. Trên test: bắt 64/65 yêu cầu chuyển tiền, hỏi thừa 2/85 câu không có yêu cầu
+- ✅ `/api/audio` (`src/api.py`): đoạn tiếng → văn bản (OpenAI `gpt-4o-mini-transcribe`) → từ khóa + LLM → quyết định. Có test với OpenAI giả lập (`tests/test_scam.py`): chưa có khóa API trả 503, LLM lỗi thì từ khóa vẫn bắt được, im lặng không báo, file quá 2 MB bị từ chối, log không chứa lời nói.
+  - Thử thật với 2 đoạn tiếng tạo bằng TTS của OpenAI: đoạn ép chuyển 200 triệu → lừa đảo, có yêu cầu chuyển tiền, bắt xác minh; đoạn họp bình thường → không báo gì. Độ trễ 2,3–2,7 giây mỗi đoạn (3 lần gọi), gồm cả chuyển giọng nói và LLM.
+  - Bản chuyển giọng nói có lỗi nhỏ ("việc này" thành "dịp này", "chờ duyệt" thành "chờ dịp") nhưng không đổi kết quả phân loại. Mới thử trên giọng TTS, chưa thử giọng người thật, tiếng ồn, nhiều người nói.
+- ✅ Quy tắc xác minh kênh thứ hai: mọi đoạn lời nói có yêu cầu chuyển tiền đều bắt xác minh, không phụ thuộc điểm khuôn mặt (`decide` trong `src/scam/classify.py`, có test). Trang Cuộc gọi ghi tiếng thành từng đoạn 10 giây (tiếng của tab được chia sẻ, hoặc của clip), gửi `/api/audio`, và mở hộp thoại xác minh (`web/src/components/call/VerifyDialog.tsx`) kèm lời vừa nghe được. Cuộc gọi không bị ngắt.
+  - Đã thử trên trình duyệt bằng cách phát file tiếng lừa đảo: hộp thoại hiện sau khoảng 12 giây (10 giây ghi + xử lý).
+  - Chưa thử với tiếng từ chia sẻ tab của một cuộc gọi thật (cần người dùng). Webcam chỉ lấy hình, không lấy tiếng.
+  - Giao diện ghi rõ tiếng được gửi tới OpenAI để chuyển thành văn bản.
+- ✅ Ô lời thoại dưới video, kiểu Teams (`web/src/components/call/CallTranscript.tsx`): mỗi đoạn 10 giây một dòng kèm giờ, đoạn có yêu cầu chuyển tiền tô đỏ; giữ 30 dòng gần nhất trong trình duyệt, không lưu. Không gọi thêm API (dùng văn bản `/api/audio` đã trả về). Đã thử trên trình duyệt với một file tiếng 2 đoạn: cả hai dòng hiện đúng, dòng thứ hai được tô đỏ và mở hộp thoại xác minh
 
 ## Bước 6 — Responsible AI và vận hành
 - ⬜ So tỷ lệ báo nhầm giữa 3 nhóm màu da trên ảnh thật của tập test → `results/fairness.json`
 - ⬜ Cảnh báo không tự ngắt cuộc gọi; người dùng đánh dấu được "cảnh báo sai"
-- 🔄 Không lưu hình và tiếng; log chỉ ghi thời điểm, điểm, quyết định, độ trễ: phần hình đã làm trong `/api/frame` (`logs/requests.jsonl`); phần tiếng chờ bước 5
+- ✅ Không lưu hình và tiếng; log chỉ ghi thời điểm, điểm, quyết định, độ trễ (`logs/requests.jsonl`): `/api/frame` ghi số mặt, điểm, độ trễ; `/api/audio` ghi quyết định và độ trễ, không ghi lời nói (có test). Lưu ý: tiếng và văn bản có đi qua máy chủ OpenAI để xử lý
 - ⬜ Quantization: đo latency và AUC trước/sau trên CPU
 - ⬜ Ước tính chi phí mỗi phút cuộc gọi và mỗi tháng (API giọng nói, LLM, máy chủ)
 - ✅ Giao diện liquid glass cho cả ba trang (sáng và tối, có nền đặc thay thế khi người dùng tắt hiệu ứng trong suốt); đã chụp kiểm tra ở cỡ máy tính và điện thoại
@@ -135,7 +212,7 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ⬜ Dockerfile
 
 ## Bước 7 — Nộp bài
-- ⬜ README chạy lại từ đầu
+- 🔄 README giới thiệu và cách sử dụng (`README.md`): đã viết; chưa chạy thử lại từ đầu trên một máy sạch
 - ⬜ Sơ đồ kiến trúc + luồng end-to-end
 - ⬜ Tài liệu 8 mục
 - ⬜ Slide HTML

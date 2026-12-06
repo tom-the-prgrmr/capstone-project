@@ -15,6 +15,18 @@ export interface FrameResult {
   latency_ms: number
 }
 
+export interface AudioResult {
+  /** Lời nói của đoạn vừa gửi; chỉ để hiện cho người dùng, máy chủ không lưu */
+  text: string
+  scam: boolean
+  money_request: boolean
+  /** Có yêu cầu chuyển tiền: bắt buộc xác minh qua kênh thứ hai, bất kể điểm khuôn mặt */
+  verify_required: boolean
+  /** false khi LLM lỗi và kết quả chỉ dựa trên từ khóa */
+  llm_ok: boolean
+  latency_ms: number
+}
+
 export interface EpochMetrics {
   epoch: number
   loss: number
@@ -75,6 +87,12 @@ export function checkFrame(frame: Blob): Promise<FrameResult> {
   const body = new FormData()
   body.append('file', frame, 'frame.jpg')
   return request('/api/frame', { method: 'POST', body })
+}
+
+export function checkAudio(chunk: Blob): Promise<AudioResult> {
+  const body = new FormData()
+  body.append('file', chunk, 'chunk.webm')
+  return request('/api/audio', { method: 'POST', body })
 }
 
 export const getResults = () => request<Results>('/api/results')

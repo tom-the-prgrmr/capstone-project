@@ -3,6 +3,7 @@
     python -m src.model.export_onnx --name finetune
 """
 import argparse
+import sys
 
 import numpy as np
 import onnxruntime as ort
@@ -13,6 +14,7 @@ from src.model.train import MODEL_DIR, VAL_TRANSFORM, build_model, load_split
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows: in tiếng Việt qua ống dẫn hỏng nếu để cp1252
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True)
     args = parser.parse_args()
