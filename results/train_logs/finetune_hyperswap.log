@@ -1,0 +1,49 @@
+2026-12-12 15:04:50 bắt đầu: {"mode": "finetune", "name": "finetune_hyperswap", "train_size": 20000, "val_size": 5000, "batch_size": 32, "seed": 42, "amp": false, "augment": true, "swap": true, "hyperswap": true, "video": false, "init": "finetune_swap", "epochs": 3, "device": "cuda", "resume": false}
+2026-12-12 15:07:43 vòng 1 bước 100/1125 loss 0.3476 GPU 57°C
+2026-12-12 15:11:06 vòng 1 bước 200/1125 loss 0.3407 GPU 54°C
+2026-12-12 15:13:41 vòng 1 bước 300/1125 loss 0.3347 GPU 55°C
+2026-12-12 15:17:01 vòng 1 bước 400/1125 loss 0.3266 GPU 55°C
+2026-12-12 15:20:14 vòng 1 bước 500/1125 loss 0.3210 GPU 56°C
+2026-12-12 15:23:23 vòng 1 bước 600/1125 loss 0.3161 GPU 55°C
+2026-12-12 15:26:38 vòng 1 bước 700/1125 loss 0.3133 GPU 59°C
+2026-12-12 15:36:55 bắt đầu: {"mode": "finetune", "name": "finetune_hyperswap", "train_size": 20000, "val_size": 5000, "batch_size": 32, "seed": 42, "amp": false, "augment": true, "swap": true, "hyperswap": true, "video": false, "init": "finetune_swap", "epochs": 3, "device": "cuda", "resume": false}
+2026-12-12 15:37:51 vòng 1 bước 100/1125 loss 0.3476 GPU 63°C
+2026-12-12 15:38:29 vòng 1 bước 200/1125 loss 0.3407 GPU 67°C
+2026-12-12 15:44:29 bắt đầu: {"mode": "finetune", "name": "finetune_hyperswap", "train_size": 20000, "val_size": 5000, "batch_size": 32, "seed": 42, "amp": false, "augment": true, "swap": true, "hyperswap": true, "video": false, "init": "finetune_swap", "epochs": 3, "device": "cuda", "resume": false}
+2026-12-12 15:45:16 vòng 1 bước 100/1125 loss 0.3476 GPU 53°C
+2026-12-12 15:45:46 vòng 1 bước 200/1125 loss 0.3407 GPU 57°C
+2026-12-12 15:46:16 vòng 1 bước 300/1125 loss 0.3347 GPU 60°C
+2026-12-12 15:46:46 vòng 1 bước 400/1125 loss 0.3266 GPU 66°C
+2026-12-12 15:47:16 vòng 1 bước 500/1125 loss 0.3210 GPU 65°C
+2026-12-12 15:47:47 vòng 1 bước 600/1125 loss 0.3161 GPU 66°C
+2026-12-12 15:48:17 vòng 1 bước 700/1125 loss 0.3133 GPU 69°C
+2026-12-12 15:48:47 vòng 1 bước 800/1125 loss 0.3121 GPU 69°C
+2026-12-12 15:49:18 vòng 1 bước 900/1125 loss 0.3080 GPU 67°C
+2026-12-12 15:49:48 vòng 1 bước 1000/1125 loss 0.3056 GPU 71°C
+2026-12-12 15:50:19 vòng 1 bước 1100/1125 loss 0.3044 GPU 68°C
+2026-12-12 15:51:14 {"epoch": 1, "loss": 0.3041931042671204, "auc": 0.9898286924222822, "tpr_at_fpr_1pct": 0.886485413772574}
+2026-12-12 15:52:00 vòng 2 bước 100/1125 loss 0.2517 GPU 66°C
+2026-12-12 15:52:31 vòng 2 bước 200/1125 loss 0.2588 GPU 65°C
+2026-12-12 15:53:01 vòng 2 bước 300/1125 loss 0.2639 GPU 66°C
+2026-12-12 15:53:31 vòng 2 bước 400/1125 loss 0.2677 GPU 70°C
+2026-12-12 15:54:01 vòng 2 bước 500/1125 loss 0.2669 GPU 70°C
+2026-12-12 15:54:32 vòng 2 bước 600/1125 loss 0.2704 GPU 68°C
+2026-12-12 15:55:02 vòng 2 bước 700/1125 loss 0.2712 GPU 69°C
+2026-12-12 15:55:32 vòng 2 bước 800/1125 loss 0.2703 GPU 70°C
+2026-12-12 15:56:03 vòng 2 bước 900/1125 loss 0.2687 GPU 68°C
+2026-12-12 15:56:33 vòng 2 bước 1000/1125 loss 0.2680 GPU 68°C
+2026-12-12 15:57:03 vòng 2 bước 1100/1125 loss 0.2672 GPU 72°C
+2026-12-12 15:58:02 {"epoch": 2, "loss": 0.26701095119449825, "auc": 0.9930347129802335, "tpr_at_fpr_1pct": 0.8983925382020242}
+2026-12-12 15:58:48 vòng 3 bước 100/1125 loss 0.2533 GPU 64°C
+2026-12-12 15:59:18 vòng 3 bước 200/1125 loss 0.2539 GPU 68°C
+2026-12-12 15:59:49 vòng 3 bước 300/1125 loss 0.2543 GPU 69°C
+2026-12-12 16:00:19 vòng 3 bước 400/1125 loss 0.2540 GPU 67°C
+2026-12-12 16:00:49 vòng 3 bước 500/1125 loss 0.2570 GPU 70°C
+2026-12-12 16:01:20 vòng 3 bước 600/1125 loss 0.2568 GPU 70°C
+2026-12-12 16:01:50 vòng 3 bước 700/1125 loss 0.2547 GPU 68°C
+2026-12-12 16:02:20 vòng 3 bước 800/1125 loss 0.2512 GPU 70°C
+2026-12-12 16:02:51 vòng 3 bước 900/1125 loss 0.2508 GPU 70°C
+2026-12-12 16:03:21 vòng 3 bước 1000/1125 loss 0.2500 GPU 68°C
+2026-12-12 16:03:51 vòng 3 bước 1100/1125 loss 0.2494 GPU 68°C
+2026-12-12 16:04:50 {"epoch": 3, "loss": 0.24928286496467061, "auc": 0.9931152010530937, "tpr_at_fpr_1pct": 0.9102996626314745}
+2026-12-12 16:04:50 xong: AUC validation tốt nhất 0.9931 ở vòng 3; mô hình lưu ở models\detector_finetune_hyperswap_best.pt

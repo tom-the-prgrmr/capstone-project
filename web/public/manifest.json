@@ -1,0 +1,22 @@
+{
+  "name": "Kiểm tra deepfake trong cuộc gọi",
+  "short_name": "Kiểm tra deepfake",
+  "description": "Kiểm tra video cuộc gọi đã quay: khuôn mặt có bị làm giả không, người gọi có xin chuyển tiền không.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#257de0",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "clip", "accept": ["video/*"] }] }
+  }
+}

@@ -48,3 +48,24 @@ def test_frame_endpoint_scores_faces_and_rejects_bad_input(monkeypatch):
         assert client.get("/api/khong-co").status_code == 404
         # route của web trả về index.html nếu web đã build, nếu chưa thì báo rõ
         assert client.get("/monitoring").status_code in (200, 503)
+
+
+def test_is_latin_text_drops_hallucinated_other_scripts():
+    from src.api import is_latin_text
+    assert is_latin_text("Xin chào, bạn có thể chuyển cho tôi hai tỷ không? 2.000.000đ")
+    assert is_latin_text("")
+    assert not is_latin_text("진짜 고마워요.")
+    assert not is_latin_text("มันเขม")
+
+
+def test_web_serves_only_listed_public_files():
+    import src.api as api
+
+    if not (api.WEB_DIR / "sw.js").is_file():
+        pytest.skip("chưa build web")
+    client = TestClient(api.app)
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and sw.headers["cache-control"] == "no-cache" and "share-target" in sw.text
+    assert client.get("/manifest.json").json()["share_target"]["action"] == "/share-target"
+    # file ngoài danh sách chỉ nhận về trang web, không đọc được file khác trên máy
+    assert "<div id=\"root\">" in client.get("/../.env").text
