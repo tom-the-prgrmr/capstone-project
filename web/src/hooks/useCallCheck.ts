@@ -102,7 +102,7 @@ export function useCallCheck() {
         grab.width = Math.round(video.videoWidth * scale)
         grab.height = Math.round(video.videoHeight * scale)
         grab.getContext('2d')!.drawImage(video, 0, 0, grab.width, grab.height)
-        const frame = await new Promise<Blob | null>((resolve) => grab.toBlob(resolve, 'image/jpeg', 0.9))
+        const frame = await new Promise<Blob | null>((resolve) => grab.toBlob(resolve, 'image/jpeg', config.frameJpegQuality))
         if (!frame) throw new Error('không chụp được khung hình')
         const result = await checkFrame(frame)
         if (!active) return

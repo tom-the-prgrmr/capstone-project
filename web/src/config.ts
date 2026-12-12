@@ -19,6 +19,8 @@ export const config = {
   captureGapMs: 1000,
   /** Chỉ giữ chừng này ảnh chụp khung đỏ gần nhất (trong trình duyệt, không lưu) */
   maxCaptures: 24,
+  /** Chất lượng JPEG của khung hình gửi đi chấm: 0,9 làm số khung vượt ngưỡng của clip đổi mặt tụt từ 93 xuống 70/341 */
+  frameJpegQuality: 0.95,
   /** Khung hình rộng hơn mức này được thu nhỏ trước khi gửi */
   maxFrameWidth: 1280,
   /** Trang Giám sát tự tải lại số liệu sau mỗi khoảng này */
