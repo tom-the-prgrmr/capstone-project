@@ -20,7 +20,7 @@ Hai loại lỗi không đắt như nhau. Hỏi thừa một lần chỉ tốn v
 | Bắt yêu cầu chuyển tiền trong lời nói | ≥ 95% | 98,5% |
 | Hỏi thừa trên lời nói bình thường | ≤ 5% | 2,4% |
 | Độ trễ khung hình | < 1 giây | 21 ms |
-| Độ trễ lời nói | < 15 giây | khoảng 12 giây |
+| Độ trễ lời nói | < 15 giây | khoảng 1–2 giây sau khi nói hết câu |
 
 ## 2. Dữ liệu
 
@@ -40,10 +40,10 @@ Tôi train trên 20.000 ảnh, chọn mô hình và ngưỡng trên validation, 
 
 ## 3. Giải pháp
 
-Trang web mở cạnh cuộc gọi. Mỗi giây nó gửi một khung hình, mỗi 10 giây gửi một đoạn tiếng. Có hai lớp bảo vệ, chạy độc lập:
+Trang web mở cạnh cuộc gọi. Mỗi giây nó gửi ba khung hình; tiếng được gửi liên tục tới OpenAI để chuyển thành chữ theo từng từ. Có hai lớp bảo vệ, chạy độc lập, lớp nào thấy dấu hiệu cũng làm dòng trạng thái báo đỏ:
 
-1. **Khuôn mặt:** 3 trong 5 khung hình gần nhất vượt ngưỡng thì báo đỏ, kèm heatmap.
-2. **Lời nói:** có yêu cầu chuyển tiền thì bắt xác minh qua kênh khác, dù khuôn mặt trông thật tới đâu.
+1. **Khuôn mặt:** 4 trong 15 khung hình gần nhất (5 giây) vượt ngưỡng thì báo đỏ, kèm heatmap.
+2. **Lời nói:** có yêu cầu chuyển tiền thì báo đỏ, bắt xác minh qua kênh khác, dù khuôn mặt trông thật tới đâu.
 
 | Thành phần | Cách làm | Vì sao |
 |---|---|---|
@@ -98,7 +98,7 @@ Grad-CAM cho thấy mô hình nhìn vào đâu. Nhờ nó tôi thấy một ca l
 
 **Chọn lại ngưỡng.** Ngưỡng chọn trên ảnh gốc cho báo nhầm 5,2% khi chạy thật. Tôi chọn lại trên ảnh đã cắt giống lúc chạy thật: báo nhầm về 1,0%, nhưng tỷ lệ bắt giảm từ 92,6% còn 58,6%. Tôi chấp nhận, vì lớp lời nói đã lo phần bỏ sót.
 
-**Đếm khung hình thay vì lấy trung bình.** Với ngưỡng mới, cách lấy trung bình 5 khung hình không báo được clip toàn mặt giả. Đổi sang "3 trong 5 khung hình vượt ngưỡng" thì báo được.
+**Đếm khung hình thay vì lấy trung bình.** Với ngưỡng mới, cách lấy trung bình 5 khung hình không báo được clip toàn mặt giả. Đổi sang "3 trong 5 khung hình vượt ngưỡng" thì báo được. Sau đó hạ xuống 2 trong 5 để báo nhanh hơn. Cuối cùng chấm 3 khung mỗi giây với quy tắc 4 trong 15: vẫn xét 5 giây nhưng ít phụ thuộc may rủi chọn trúng khung nào, nên clip đổi mặt bị bắt sớm hơn mà khó báo nhầm hơn.
 
 **Gộp từ khóa với LLM.** Tỷ lệ bắt yêu cầu chuyển tiền tăng từ 95,4% lên 98,5%, đổi lại hỏi thừa 2,4%.
 

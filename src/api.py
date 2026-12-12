@@ -2,6 +2,8 @@
 
 /api/frame    nhận một khung hình, trả về điểm giả của từng khuôn mặt. Không lưu ảnh.
 /api/audio    nhận một đoạn tiếng, chuyển thành văn bản (OpenAI), trả về có yêu cầu chuyển tiền / dấu hiệu lừa đảo không. Không lưu tiếng và văn bản.
+/api/realtime-token  cấp khóa tạm thời để trình duyệt gửi tiếng thẳng tới OpenAI Realtime và nhận chữ ngay khi nói xong mỗi câu
+/api/text     nhận một câu đã chuyển thành văn bản, trả về có yêu cầu chuyển tiền / dấu hiệu lừa đảo không. Không lưu văn bản.
 /api/feedback người dùng báo một cảnh báo là sai; chỉ ghi điểm lúc đó vào log
 /api/results  kết quả các lần train và chấm điểm (trang Đánh giá)
 /api/stats    số liệu vận hành tính từ log (trang Giám sát)
@@ -10,6 +12,7 @@ Mọi đường dẫn khác trả về web React đã build ở web/dist.
 import json
 import os
 import time
+import unicodedata
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,7 +24,7 @@ from fastapi.responses import FileResponse
 from dotenv import load_dotenv
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI, OpenAIError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.detector import Detector
 from src.scam.classify import classify_keywords, classify_llm, decide
@@ -31,7 +34,9 @@ RESULTS_DIR = Path("results")
 WEB_DIR = Path("web/dist")
 STATS_LAST_ROWS = 5000  # trang Giám sát chỉ tính trên các request gần nhất
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
-MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 10 giây tiếng webm/opus chỉ khoảng 100 KB
+MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 5 giây tiếng webm/opus chỉ khoảng 50 KB
+LIVE_MODELS = {"gpt-live-transcribe", "gpt-realtime-whisper"}  # chữ về ngay trong lúc nói
+REALTIME_TOKEN_SECONDS = 60  # khóa chỉ cần sống tới lúc trình duyệt mở kết nối
 state: dict = {}
 
 
@@ -70,17 +75,45 @@ def check_frame(file: UploadFile) -> dict:
     return {"faces": faces, "max_score": max_score, "threshold": detector.threshold, "latency_ms": latency_ms}
 
 
+def is_latin_text(text: str) -> bool:
+    """Tiếng Việt chỉ dùng chữ Latin: có chữ Hàn, Thái, Trung… là văn bản bịa từ đoạn tiếng ít lời."""
+    return all(not ch.isalpha() or unicodedata.name(ch, "").startswith("LATIN") for ch in text)
+
+
+def transcribe_model() -> str:
+    return os.getenv("OPENAI_TRANSCRIBE_MODEL") or "gpt-4o-mini-transcribe"  # để trống trong .env cũng dùng mặc định
+
+
+def openai_client() -> OpenAI:
+    client = state["openai"]
+    if client is None:
+        raise HTTPException(503, "Chưa cấu hình OPENAI_API_KEY nên không kiểm tra được lời nói")
+    return client
+
+
+def classify_text(client: OpenAI, text: str, endpoint: str, started: float) -> dict:
+    """Từ khóa + LLM → quyết định; ghi log chỉ quyết định, không ghi văn bản."""
+    try:
+        llm = classify_llm(client, text) if text else None
+    except (OpenAIError, ValueError, KeyError, TypeError):
+        llm = None  # LLM lỗi hoặc trả lời sai dạng: vẫn còn từ khóa
+    decision = decide(classify_keywords(text), llm)
+    latency_ms = round((time.perf_counter() - started) * 1000)
+    log_request({"endpoint": endpoint, **decision, "llm_ok": llm is not None, "latency_ms": latency_ms})
+    return {"text": text, **decision, "llm_ok": llm is not None, "latency_ms": latency_ms}
+
+
 def transcribe(client: OpenAI, data: bytes, filename: str) -> str:
-    model = os.getenv("OPENAI_TRANSCRIBE_MODEL") or "gpt-4o-mini-transcribe"  # để trống trong .env cũng dùng mặc định
-    return client.audio.transcriptions.create(model=model, file=(filename, data), language="vi").text
+    model = transcribe_model()
+    text = client.audio.transcriptions.create(model=model, file=(filename, data), language="vi").text
+    # đã ép language="vi" mà đoạn 5 giây ít lời vẫn ra tiếng Hàn/Thái: bỏ, coi như không có lời
+    return text if is_latin_text(text) else ""
 
 
 @app.post("/api/audio")
 def check_audio(file: UploadFile) -> dict:
     started = time.perf_counter()
-    client = state["openai"]
-    if client is None:
-        raise HTTPException(503, "Chưa cấu hình OPENAI_API_KEY nên không kiểm tra được lời nói")
+    client = openai_client()
     data = file.file.read(MAX_AUDIO_BYTES + 1)
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Đoạn tiếng lớn hơn 2 MB")
@@ -88,15 +121,38 @@ def check_audio(file: UploadFile) -> dict:
         text = transcribe(client, data, file.filename or "chunk.webm").strip()
     except OpenAIError as error:
         raise HTTPException(502, "Không chuyển được tiếng thành văn bản") from error
+    return classify_text(client, text, "audio", started)
+
+
+@app.post("/api/realtime-token")
+def realtime_token() -> dict:
+    client = openai_client()
+    model = os.getenv("OPENAI_REALTIME_TRANSCRIBE_MODEL") or "gpt-live-transcribe"
     try:
-        llm = classify_llm(client, text) if text else None
-    except (OpenAIError, ValueError, KeyError, TypeError):
-        llm = None  # LLM lỗi hoặc trả lời sai dạng: vẫn còn từ khóa
-    decision = decide(classify_keywords(text), llm)
-    latency_ms = round((time.perf_counter() - started) * 1000)
-    # chỉ ghi quyết định, không ghi tiếng và không ghi văn bản
-    log_request({"endpoint": "audio", **decision, "llm_ok": llm is not None, "latency_ms": latency_ms})
-    return {"text": text, **decision, "llm_ok": llm is not None, "latency_ms": latency_ms}
+        secret = client.realtime.client_secrets.create(
+            expires_after={"anchor": "created_at", "seconds": REALTIME_TOKEN_SECONDS},
+            session={"type": "transcription", "audio": {"input": {
+                "transcription": {"model": model, "language": "vi"},
+                # mô hình nghe trực tiếp tự tách câu và không nhận turn_detection; mô hình cũ thì tách theo ý câu
+                "turn_detection": None if model in LIVE_MODELS else {"type": "semantic_vad", "eagerness": "medium"},
+                "noise_reduction": {"type": "far_field"},
+            }}},
+        )
+    except OpenAIError as error:
+        raise HTTPException(502, "Không tạo được phiên chuyển giọng nói") from error
+    return {"value": secret.value, "expires_at": secret.expires_at}
+
+
+class SpokenText(BaseModel):
+    text: str = Field(max_length=2000)
+
+
+@app.post("/api/text")
+def check_text(spoken: SpokenText) -> dict:
+    started = time.perf_counter()
+    client = openai_client()
+    text = spoken.text.strip()
+    return classify_text(client, text if is_latin_text(text) else "", "text", started)
 
 
 class FalseAlarm(BaseModel):

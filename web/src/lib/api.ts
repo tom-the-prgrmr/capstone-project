@@ -97,6 +97,16 @@ export function checkAudio(chunk: Blob): Promise<AudioResult> {
   return request('/api/audio', { method: 'POST', body })
 }
 
+/** Kiểm tra một câu đã chuyển thành văn bản (từ OpenAI Realtime); trả về cùng dạng với checkAudio */
+export function checkText(text: string): Promise<AudioResult> {
+  return request('/api/text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+}
+
+/** Khóa tạm thời để trình duyệt mở phiên chuyển giọng nói với OpenAI Realtime */
+export function getRealtimeToken(): Promise<{ value: string; expires_at: number }> {
+  return request('/api/realtime-token', { method: 'POST' })
+}
+
 export function reportFalseAlarm(score: number | null): Promise<unknown> {
   return request('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ score }) })
 }

@@ -92,11 +92,11 @@
   <div class="cols">
     <div class="card">
       <h3>Lớp 1: khuôn mặt</h3>
-      <p>Mỗi giây một khung hình được chấm điểm. Ít nhất 3 trong 5 khung hình vượt ngưỡng thì báo đỏ, kèm vùng mặt đáng ngờ.</p>
+      <p>Mỗi giây ba khung hình được chấm điểm. Ít nhất 4 trong 15 khung hình (5 giây) vượt ngưỡng thì báo đỏ, kèm vùng mặt đáng ngờ.</p>
     </div>
     <div class="card">
       <h3>Lớp 2: lời nói</h3>
-      <p>Mỗi 10 giây tiếng được chuyển thành văn bản. Có yêu cầu chuyển tiền thì bắt buộc xác minh qua kênh thứ hai, dù khuôn mặt trông thật tới đâu.</p>
+      <p>Tiếng được chuyển thành chữ ngay trong lúc nói. Có yêu cầu chuyển tiền thì báo đỏ, bắt xác minh qua kênh thứ hai, dù khuôn mặt trông thật tới đâu.</p>
     </div>
   </div>
   <p class="note">Hệ thống không ngắt cuộc gọi và không tự quyết: nó nhắc con người kiểm tra lại. Hình, tiếng và lời nói không được lưu.</p>
@@ -106,7 +106,7 @@
   <div class="kicker">Kiến trúc</div>
   <h2>Chạy trên CPU, một ảnh Docker</h2>
   <div class="flow"><span>Tab cuộc gọi</span><b>→</b><span>Trang web React</span><b>→ khung hình mỗi giây →</b><span>YuNet tìm mặt</span><b>→</b><span>EfficientNet-B0</span><b>→</b><span>Cảnh báo + heatmap</span></div>
-  <div class="flow"><span>Tab cuộc gọi</span><b>→</b><span>Trang web React</span><b>→ tiếng 10 giây →</b><span>Chuyển giọng nói</span><b>→</b><span>Từ khóa + LLM</span><b>→</b><span>Hộp thoại xác minh</span></div>
+  <div class="flow"><span>Tab cuộc gọi</span><b>→</b><span>Trang web React</span><b>→ tiếng liên tục →</b><span>Chuyển giọng nói (Realtime)</span><b>→</b><span>Từ khóa + LLM</span><b>→</b><span>Cảnh báo đỏ</span></div>
   <table>
     <tr><th>Thành phần</th><th>Cách làm</th></tr>
     <tr><td>Phát hiện mặt giả</td><td>Tự fine-tune EfficientNet-B0 trên 20.000 ảnh, có augmentation kiểu video call</td></tr>
@@ -173,7 +173,7 @@
   <h2>Nhanh và rẻ; phần đắt nhất là chuyển giọng nói</h2>
   <div class="cols">
     <div class="card"><div class="num">21 ms</div><p>mỗi khung hình trên CPU (40 ms khi có heatmap)</p></div>
-    <div class="card"><div class="num">12 giây</div><p>từ lúc nói tới lúc hộp thoại xác minh hiện</p></div>
+    <div class="card"><div class="num">1–2 giây</div><p>từ lúc nói hết câu tới lúc cảnh báo lời nói hiện</p></div>
     <div class="card"><div class="num">8,5 USD</div><p>ước tính mỗi người mỗi tháng, nếu gọi 2 giờ mỗi ngày</p></div>
   </div>
   <ul style="margin-top:1.2em">

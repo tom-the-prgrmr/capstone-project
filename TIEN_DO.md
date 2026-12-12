@@ -9,9 +9,9 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ không làm 
 ## Sản phẩm cuối cùng làm gì
 
 1. Người dùng mở trang web cạnh cuộc gọi, bấm chia sẻ tab cuộc gọi (Meet, Teams web, Zoom web) hoặc cả màn hình.
-2. Trang gửi lên API mỗi giây một khung hình; API tìm từng khuôn mặt và chấm điểm giả.
-3. Ít nhất 3 trong 5 khung hình gần nhất vượt ngưỡng → cảnh báo đỏ kèm heatmap chỉ vùng mặt đáng ngờ.
-4. Tiếng của cuộc gọi được chuyển thành văn bản theo đoạn 10 giây và kiểm tra kịch bản lừa đảo ("chuyển gấp", "giữ bí mật").
+2. Trang gửi lên API mỗi giây ba khung hình; API tìm từng khuôn mặt và chấm điểm giả.
+3. Ít nhất 4 trong 15 khung hình gần nhất (5 giây) vượt ngưỡng → cảnh báo đỏ kèm heatmap chỉ vùng mặt đáng ngờ.
+4. Tiếng của cuộc gọi được chuyển thành văn bản theo thời gian thực (dự phòng: đoạn 5 giây), mỗi câu được kiểm tra kịch bản lừa đảo ("chuyển gấp", "giữ bí mật").
 5. Lời nói có yêu cầu chuyển tiền → bắt buộc xác minh qua kênh thứ hai, bất kể điểm khuôn mặt.
 
 ## Các lựa chọn đã chốt
@@ -22,9 +22,9 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ không làm 
 | Dữ liệu test khác nguồn | Một bộ video: Celeb-DF hoặc FaceForensics++ (đơn xin chính thức) hoặc DFDC từ trang của Meta. Nếu không bộ nào kịp: clip tự quay, ghi rõ chỉ là minh họa |
 | Mô hình | EfficientNet-B0 (torchvision), đầu ra là xác suất ảnh giả. Bản đang phục vụ: fine-tune + augmentation kiểu video call (`finetune_aug`) |
 | Tìm mặt khi chạy thật | YuNet có sẵn trong OpenCV; chấm từng mặt nếu khung hình có nhiều người |
-| Ngưỡng cảnh báo | Chọn trên tập validation đã tìm mặt rồi cắt lại như khi chạy thật, sao cho báo nhầm 1% ảnh thật; không chỉnh trên tập test. Cảnh báo khi ít nhất 3 trong 5 khung hình gần nhất vượt ngưỡng |
+| Ngưỡng cảnh báo | Chọn trên tập validation đã tìm mặt rồi cắt lại như khi chạy thật, sao cho báo nhầm 1% ảnh thật; không chỉnh trên tập test. Cảnh báo khi ít nhất 4 trong 15 khung hình gần nhất (5 giây, 3 khung/giây) vượt ngưỡng (trước là 2 trong 5 và 3 trong 5, 1 khung/giây) |
 | Heatmap | Grad-CAM tự viết bằng hook của PyTorch, chỉ tính khi có cảnh báo |
-| Giọng nói → văn bản | API chuyển giọng nói của OpenAI (`gpt-4o-mini-transcribe`), đoạn 10 giây |
+| Giọng nói → văn bản | OpenAI Realtime qua WebRTC từ trình duyệt (`gpt-live-transcribe`, chữ về theo từng từ); không kết nối được thì API chuyển giọng nói (`gpt-4o-mini-transcribe`), đoạn 5 giây |
 | Kịch bản lừa đảo | Baseline từ khóa so với LLM (gpt-4o-mini); khoảng 300 câu thoại tự sinh, ghi rõ là giả lập |
 | Màu da | Ước lượng tự động từ điểm ảnh vùng da (chỉ số ITA), chia 3 nhóm; mức tham khảo |
 | Phục vụ | ONNX Runtime trên CPU; FastAPI; web React + TypeScript + Tailwind CSS (Vite, React Router), FastAPI phục vụ bản build |
@@ -37,7 +37,7 @@ src/data/      thống kê dữ liệu, kiểm tra trùng lặp
 src/model/     train, đánh giá (validation/test, ảnh nén, cắt lại), Grad-CAM, xuất ONNX, lượng tử hóa (quantize.py)
 src/scam/      generate.py (sinh câu thoại), classify.py (từ khóa, LLM, quy tắc gộp), evaluate.py (so sánh)
 src/eval/      phân tích lỗi (error_analysis.py), báo nhầm theo màu da (skin_tone.py)
-src/api.py     /api/frame, /api/audio, /api/feedback, /api/stats, /api/results
+src/api.py     /api/frame, /api/audio, /api/realtime-token, /api/text, /api/feedback, /api/stats, /api/results
 Dockerfile     đóng gói API + web chạy CPU
 web/           React + TypeScript + Tailwind CSS (Vite), giao diện liquid glass
   .env.example, vite.config.ts   cấu hình (địa chỉ API, proxy khi phát triển)
@@ -46,7 +46,7 @@ web/           React + TypeScript + Tailwind CSS (Vite), giao diện liquid glas
   src/pages/                     mỗi trang một file, chỉ ghép component
   src/components/ui/             component dùng chung: Button, GlassCard, StatTile, DataTable, LoadState, icons
   src/components/layout/         AppLayout, PageHeader
-  src/components/call/           CallControls, CallStage, CallStatusBanner, CallReadings, CallTranscript, VerifyDialog
+  src/components/call/           CallControls, CallStage, CallStatusBanner, CallReadings, CallTranscript, CallCaptures
   src/components/monitoring/     ScoreHistogram
   src/hooks/                     useCallCheck (lấy hình và tiếng, gửi chấm điểm, trạng thái cảnh báo), useFetch
   src/lib/, src/types/           gọi API, định dạng số, vẽ khung mặt; kiểu dữ liệu
@@ -85,7 +85,7 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ✅ Xuất ONNX (`src/model/export_onnx.py`): lệch logit lớn nhất so với PyTorch 9e-5 trên 65 ảnh validation
 - ✅ Tìm mặt và chấm điểm khi chạy thật (`src/detector.py`): cắt hình vuông cạnh 2 × chiều cao khung mặt, tỷ lệ đo từ 600 ảnh train; khoảng 9 ms mỗi ảnh trên CPU
 - ✅ FastAPI `/api/frame` (`src/api.py`): ảnh → tìm mặt → điểm từng mặt; có test (`tests/test_api.py`)
-- 🔄 Trang Cuộc gọi (`web/src/pages/CallPage.tsx`): chia sẻ tab hoặc màn hình, webcam, phát clip; gửi 1 khung hình mỗi giây, hiện điểm, khung mặt và cảnh báo (quy tắc cảnh báo đã đổi ở bước 4). Đã thử bản React trên trình duyệt bằng nút phát clip với hai clip dựng từ ảnh validation: clip toàn mặt giả báo đỏ suốt 16 giây, clip toàn mặt thật không báo lần nào (điểm trung bình cao nhất 0,42, tức có vài khung hình lẻ bị chấm cao nhưng cửa sổ 5 khung hình giữ lại). Chưa thử webcam và chia sẻ cuộc gọi, vì cần người và cuộc gọi thật
+- 🔄 Trang Cuộc gọi (`web/src/pages/CallPage.tsx`): chia sẻ tab hoặc màn hình, webcam, phát clip; gửi 3 khung hình mỗi giây (trước là 1), hiện điểm, khung mặt và cảnh báo (quy tắc cảnh báo đã đổi ở bước 4). Đã thử bản React trên trình duyệt bằng nút phát clip với hai clip dựng từ ảnh validation: clip toàn mặt giả báo đỏ suốt 16 giây, clip toàn mặt thật không báo lần nào (điểm trung bình cao nhất 0,42, tức có vài khung hình lẻ bị chấm cao nhưng cửa sổ 5 khung hình giữ lại). Chưa thử webcam và chia sẻ cuộc gọi, vì cần người và cuộc gọi thật
 - ⬜ Thử với một cuộc gọi thật; đo tỷ lệ báo nhầm trên khung hình của người thật qua webcam (cần người dùng)
 - Phát hiện khi thử cả luồng trên 1.269 ảnh validation: chấm thẳng cả ảnh thì AUC 0,994, báo nhầm 1,2%, bắt 91,7%; qua bước tìm mặt rồi cắt lại thì AUC 0,964, báo nhầm 5,3%, bắt 84,1%. Mô hình nhạy với cách cắt khung quanh mặt → đưa vào bước 4 (augmentation cắt lệch và đổi tỷ lệ).
 
@@ -196,11 +196,36 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ✅ `/api/audio` (`src/api.py`): đoạn tiếng → văn bản (OpenAI `gpt-4o-mini-transcribe`) → từ khóa + LLM → quyết định. Có test với OpenAI giả lập (`tests/test_scam.py`): chưa có khóa API trả 503, LLM lỗi thì từ khóa vẫn bắt được, im lặng không báo, file quá 2 MB bị từ chối, log không chứa lời nói.
   - Thử thật với 2 đoạn tiếng tạo bằng TTS của OpenAI: đoạn ép chuyển 200 triệu → lừa đảo, có yêu cầu chuyển tiền, bắt xác minh; đoạn họp bình thường → không báo gì. Độ trễ 2,3–2,7 giây mỗi đoạn (3 lần gọi), gồm cả chuyển giọng nói và LLM.
   - Bản chuyển giọng nói có lỗi nhỏ ("việc này" thành "dịp này", "chờ duyệt" thành "chờ dịp") nhưng không đổi kết quả phân loại. Mới thử trên giọng TTS, chưa thử giọng người thật, tiếng ồn, nhiều người nói.
-- ✅ Quy tắc xác minh kênh thứ hai: mọi đoạn lời nói có yêu cầu chuyển tiền đều bắt xác minh, không phụ thuộc điểm khuôn mặt (`decide` trong `src/scam/classify.py`, có test). Trang Cuộc gọi ghi tiếng thành từng đoạn 10 giây (tiếng của tab được chia sẻ, hoặc của clip), gửi `/api/audio`, và mở hộp thoại xác minh (`web/src/components/call/VerifyDialog.tsx`) kèm lời vừa nghe được. Cuộc gọi không bị ngắt.
+- ✅ Quy tắc xác minh kênh thứ hai: mọi đoạn lời nói có yêu cầu chuyển tiền đều bắt xác minh, không phụ thuộc điểm khuôn mặt (`decide` trong `src/scam/classify.py`, có test). Trang Cuộc gọi ghi tiếng thành từng đoạn 10 giây (tiếng của tab được chia sẻ, hoặc của clip), gửi `/api/audio`, và mở hộp thoại xác minh (`web/src/components/call/VerifyDialog.tsx`) kèm lời vừa nghe được. Cuộc gọi không bị ngắt. Sau đó bỏ hộp thoại theo yêu cầu của người dùng (che màn hình khi đang xem): dòng lời thoại có yêu cầu chuyển tiền được tô đỏ kèm lời nhắc xác minh qua kênh khác.
   - Đã thử trên trình duyệt bằng cách phát file tiếng lừa đảo: hộp thoại hiện sau khoảng 12 giây (10 giây ghi + xử lý).
   - Chưa thử với tiếng từ chia sẻ tab của một cuộc gọi thật (cần người dùng). Webcam chỉ lấy hình, không lấy tiếng.
   - Giao diện ghi rõ tiếng được gửi tới OpenAI để chuyển thành văn bản.
-- ✅ Ô lời thoại dưới video, kiểu Teams (`web/src/components/call/CallTranscript.tsx`): mỗi đoạn 10 giây một dòng kèm giờ, đoạn có yêu cầu chuyển tiền tô đỏ; giữ 30 dòng gần nhất trong trình duyệt, không lưu. Không gọi thêm API (dùng văn bản `/api/audio` đã trả về). Đã thử trên trình duyệt với một file tiếng 2 đoạn: cả hai dòng hiện đúng, dòng thứ hai được tô đỏ và mở hộp thoại xác minh
+- ✅ Trang Cuộc gọi, phần clip: khung video cố định 16:9; clip phát một lần, hết thì giữ kết quả, nút trên video đổi thành phát lại; nút phát/tạm dừng nằm trên video, dưới video có thời gian và thanh tiến trình; clip có tiếng (webcam và tab chia sẻ vẫn tắt tiếng để không hú). Khi tạm dừng hoặc hết clip thì không gửi khung hình và không ghi tiếng. Khung hình có mặt vượt ngưỡng (khung đỏ) được chụp lại, tối đa 24 ảnh, chỉ trong trình duyệt; bấm ảnh để xem lớn và tải về
+- ✅ Cảnh báo mặt giả được giữ tới khi dừng kiểm tra hoặc bấm "Cảnh báo sai" (trước đây tự tắt khi số khung vượt ngưỡng trong 5 khung gần nhất tụt dưới 3); lỗi mạng hay khung không có mặt không che mất cảnh báo. Quy tắc bật cảnh báo giữ nguyên (3 trong 5). Dòng trạng thái khi chưa cảnh báo ghi rõ "Khuôn mặt: …" và số khung hình đã vượt ngưỡng. Đã thử trên trình duyệt với điểm giả lập ở khung 2, 3, 4, 7: cảnh báo bật ở khung 4 và vẫn giữ khi còn 1/5
+- ✅ Hạ quy tắc cảnh báo từ 3 xuống 2 trong 5 khung gần nhất (`alertFrames` trong `web/src/config.ts`) để báo nhanh hơn, và rút ngắn chữ cảnh báo còn "CẢNH BÁO: khuôn mặt có thể bị làm giả. Hãy xác minh người gọi qua kênh khác." Ngưỡng điểm giữ nguyên 0,9993. Đổi lại dễ báo nhầm hơn: lần gọi mặt thật qua Zoom với `finetune_swap` có 4 khung vượt ngưỡng trong 25 khung, với quy tắc 2 trong 5 nhiều khả năng đã báo nhầm (`finetune_aug` đang phục vụ thì chấm mặt thật đó 0,00–0,10, không ảnh hưởng)
+- ✅ Ô lời thoại dưới video, kiểu Teams (`web/src/components/call/CallTranscript.tsx`): mỗi đoạn 10 giây một dòng kèm giờ, đoạn có yêu cầu chuyển tiền tô đỏ; giữ cả cuộc trò chuyện trong trình duyệt, không lưu lên server; nút "Tải lời thoại" tải về file .txt. Không gọi thêm API (dùng văn bản `/api/audio` đã trả về). Đã thử trên trình duyệt với một file tiếng 2 đoạn: cả hai dòng hiện đúng, dòng thứ hai được tô đỏ và mở hộp thoại xác minh
+- ✅ Lời nói cũng bật cảnh báo: nghe thấy yêu cầu chuyển tiền thì dòng trạng thái chuyển đỏ ("CẢNH BÁO: người gọi yêu cầu chuyển tiền…"), có cả mặt bị nghi thì báo gộp cả hai; giữ tới khi dừng kiểm tra hoặc bấm "Cảnh báo sai" (trước đây chỉ tô đỏ dòng lời thoại). Đoạn tiếng rút từ 10 xuống 5 giây (`audioChunkMs`), đoạn ngắn dưới 2 giây không gửi (`minAudioChunkMs`). Thử trên web bằng Playwright, clip người dùng 11 giây:
+  - Clip mặt thật: cảnh báo lời nói bật lúc 11,4 giây (đoạn 5–10 giây xử lý xong sau khoảng 1,4 giây), mặt 0/5 nên chỉ báo lời nói. Clip đổi mặt: báo gộp cả mặt lẫn lời nói
+  - Đoạn 5 giây đầu (chỉ khoảng 1,6 giây có tiếng nói) bị chuyển thành tiếng Hàn dù đã ép `language="vi"`: lặp lại 3/3 lần khi gửi thẳng, thêm câu gợi ý tiếng Việt (`prompt`) cũng không đỡ; đoạn 10 giây thì đúng. Server bỏ văn bản có chữ không phải Latin (`is_latin_text` trong `src/api.py`, có test), coi như không có lời. Đổi lại mất lời chào ở đoạn đó; câu xin tiền vẫn bắt được
+  - Lần chạy ngay sau khi khởi động lại server: chỉ 1/5 khung mặt vượt ngưỡng vì khung đáng ngờ đầu tiên mất 4,1 giây (nạp PyTorch cho heatmap), các khung trong lúc đó bị bỏ; cảnh báo vẫn bật nhờ lời nói
+- ✅ Chấm 3 khung/giây thay vì 1 (`frameIntervalMs` 333), quy tắc 4 trong 15 khung gần nhất (vẫn 5 giây); ảnh chụp khung đỏ cách nhau ít nhất 1 giây (`captureGapMs`). Chọn bằng giả lập trên mọi khung của cặp clip người dùng (`finetune_hyperswap`, ngưỡng 0,9797, thử mọi điểm bắt đầu trong giây đầu):
+
+  | Quy tắc | Clip đổi mặt: số lần cảnh báo, lúc cảnh báo | Clip mặt thật |
+  |---|---|---|
+  | 1 khung/giây, 2/5 (cũ) | 22/30, 1,0–8,5 s | 0/30 |
+  | 2 khung/giây, 3/10 | 15/15, 1,0–10,4 s | 0/15 |
+  | 3 khung/giây, 2/15 | 10/10, 0,3–1,2 s | 0/10 |
+  | 3 khung/giây, 4/15 (chọn) | 10/10, 1,1–4,2 s | 0/10 |
+  | 3 khung/giây, 6/15 | 7/10, 2,8–4,1 s | 0/10 |
+  | 5 khung/giây, 8/25 | 6/6, 1,8–4,2 s | 0/6 |
+
+  Với 1 khung/giây, cứ khoảng 4 lần thì 1 lần bỏ sót clip đổi mặt, vì lỡ chọn trúng các khung điểm thấp. Chọn 4/15 thay vì 2/15: nếu các khung độc lập và mỗi khung thật báo nhầm 1%, xác suất báo nhầm trong một cửa sổ khoảng 0,001% (2/5 là khoảng 0,1%, 2/15 khoảng 1%). Clip mặt thật chỉ có 1/341 khung vượt ngưỡng nên chưa đủ để đo báo nhầm thật. Thử trên web: clip đổi mặt cảnh báo lúc 2,4 giây (trước là 11 giây), 34 khung được chấm, độ trễ khoảng 27 ms mỗi khung; clip mặt thật không cảnh báo khuôn mặt, 0 ảnh chụp
+- ✅ Lời thoại theo thời gian thực (`web/src/lib/realtimeTranscription.ts`): server cấp khóa tạm thời 60 giây (`/api/realtime-token`), trình duyệt mở WebRTC thẳng tới OpenAI Realtime và gửi tiếng liên tục; mô hình `gpt-live-transcribe` (không nhận `turn_detection`) gửi chữ theo từng từ. Trang tự cắt câu ở dấu câu hoặc khi 1,2 giây không có chữ mới, câu xong gửi `/api/text` (từ khóa + LLM, bỏ chữ không phải Latin; có test) rồi tô đỏ và bật cảnh báo. Câu đang nói dở hiện mờ trong ô lời thoại. Clip chờ mở xong kết nối mới phát. Không mở được hoặc rớt kết nối thì quay về cắt đoạn 5 giây (`web/src/lib/audioChunks.ts`). Đã thử bằng Playwright trên clip đổi mặt:
+  - `gpt-4o-mini-transcribe` + `server_vad` 0,5 giây: câu chào bị cắt vụn, mẩu ngắn ra "증제", "Có phải phục"; `semantic_vad`: gom gần cả clip thành một câu, chỉ trả khi người nói ngừng hẳn (giây 11,4). Cả hai chỉ trả chữ sau khi hết đoạn
+  - `gpt-live-transcribe`: chữ về theo từng từ, trễ khoảng 0,2–0,5 giây so với tiếng; câu chào ra đúng tiếng Việt. Câu xin tiền tô đỏ và cảnh báo bật lúc 11,4 giây, khoảng 0,4 giây sau khi nói hết câu (đoạn 5 giây: cùng câu đó xong lúc 11,4 giây nhưng câu ở giữa cuộc gọi sẽ chậm tới 6–7 giây). Phát lại clip vẫn nghe tiếp (thay track tiếng trên cùng kết nối)
+  - Giả lập server không cấp được khóa: trang tự chuyển sang đoạn 5 giây và vẫn cảnh báo được
+  - Cảnh báo khuôn mặt (4 trong 15) không ổn định trên clip này: có lần bật ở giây 3,5–4,2, có lần chỉ tới 3/15 và không bật; giả lập trên mọi khung thì lần nào cũng bật. Chưa rõ vì sao web khác giả lập
+  - Mở kết nối mất khoảng 1,7–3,4 giây; với cuộc gọi thật (không chờ được) thì mất lời nói trong khoảng đó. Khóa tạm thời chỉ dùng để mở kết nối; phiên Realtime có giới hạn thời gian của OpenAI, rớt thì quay về đoạn 5 giây chứ chưa tự mở lại
 
 ## Bước 6 — Responsible AI và vận hành
 - ✅ So tỷ lệ báo nhầm và bỏ sót giữa 3 nhóm màu da trên tập test (`src/eval/skin_tone.py` → `results/fairness.json`). Mô hình `finetune_aug`, ngưỡng 0,9993, mỗi ảnh đi đúng đường chạy thật (YuNet tìm mặt, cắt lại, ONNX trên CPU). 10.714 ảnh sau khi loại ảnh trùng; 360 ảnh thật và 153 ảnh giả không tìm thấy mặt đủ lớn nên không được chấm (khi chạy thật cũng vậy); còn 5.034 ảnh thật và 5.167 ảnh giả. Trong ngoặc là khoảng tin cậy 95%:
@@ -249,6 +274,96 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ✅ Tài liệu 8 mục (`docs/bao_cao.md`): đã viết lại cho ngắn gọn theo yêu cầu của người dùng, chi tiết để ở file này; số lấy từ `results/` và file này. Con số duy nhất từ bên ngoài là vụ Arup 25 triệu USD (đã đối chiếu với SCMP, Fortune, CFO Dive: 200 triệu đô la Hồng Kông, 15 lần chuyển; có dẫn nguồn trong báo cáo); chi phí xử lý hiện tại của doanh nghiệp là giả định, ghi rõ trong tài liệu
 - ✅ Slide HTML (`docs/slides.html`): 11 slide, một file tự chứa, chuyển slide bằng phím mũi tên, có chế độ sáng và tối. Đã mở thử trên trình duyệt ở chiều rộng 914 px; chưa xem ở màn hình trình chiếu
 - ⬜ Video demo 8–12 phút (việc của người dùng)
+
+## Bước 8 — Bắt mặt ghép kiểu Deep-Live-Cam
+- ✅ Gọi thử qua Zoom web với mặt ghép trực tiếp bằng Deep-Live-Cam (Mac M1), chia sẻ tab vào app: 56 khung hình, điểm trung vị 0,07, cao nhất 0,08, ngưỡng 0,9993 → không cảnh báo lần nào. Mặt thật cùng cuộc gọi cũng 0,00–0,10, tức mô hình không phân biệt được. Lý do: mô hình chỉ học kiểu giả của OpenForensics, chưa thấy kiểu ghép mặt inswapper
+- ✅ Tạo cặp thật/ghép bằng đúng mô hình `inswapper_128` của Deep-Live-Cam (bản fp32, cùng trọng số với bản fp16; chạy trên GPU qua onnx2torch, khoảng 0,2 giây mỗi ảnh) (`src/data/make_swaps.py` → `data/raw/swap/`): mỗi ảnh thật được ghép mặt của một ảnh thật khác cùng tập. Kiểm tra trên 6 ảnh: mặt ghép giống người nguồn 0,79–0,92 (ArcFace), giống người gốc chỉ 0,01–0,21. Đã tạo 4.000 Train, 1.000 Validation, 1.000 Test (bỏ qua ảnh YuNet không thấy mặt, ví dụ 133 ảnh ở Test)
+- ✅ Đo mô hình đang phục vụ (`finetune_aug`) trên 1.000 cặp thật/ghép của Validation (`src/model/evaluate.py --swap`), ngưỡng 0,9993 giữ nguyên:
+
+  | Điều kiện | AUC | Báo nhầm tại ngưỡng | Bắt ảnh ghép tại ngưỡng |
+  |---|---|---|---|
+  | Bản gốc | 0,436 | 0,1% | 0,0% |
+  | Tìm mặt rồi cắt lại | 0,438 | 1,3% | 0,2% |
+
+  AUC dưới 0,5: mô hình chấm ảnh ghép "thật" hơn cả ảnh thật gốc của nó. Khớp với cuộc gọi Zoom ở trên.
+- ✅ Train tiếp từ `finetune_aug` có thêm 4.000 cặp ghép (`src/model/train.py --mode finetune --augment --swap --init finetune_aug --epochs 3 --name finetune_swap`): 3 vòng, train 17 phút, GPU cao nhất 72°C, không phải tạm nghỉ. Validation (5.000 ảnh gốc + 1.000 cặp ghép) AUC theo vòng 0,9905 → 0,9911 → 0,9936, tốt nhất ở vòng 3
+- ✅ Chọn ngưỡng trên Validation đã cắt lại (báo nhầm 1%): 0,9990. Đo `finetune_swap` (trong ngoặc: `finetune_aug` đang phục vụ, ngưỡng 0,9993):
+
+  | Tập | Điều kiện | AUC | Báo nhầm | Bắt ảnh giả |
+  |---|---|---|---|---|
+  | Validation | ảnh gốc, cắt lại | 0,986 (0,982) | 1,0% (1,0%) | 77,4% (58,6%) |
+  | Validation | ảnh gốc, 96 px JPEG 30, cắt lại | 0,938 (0,939) | 0,07% (0,06%) | 27,7% (23,7%) |
+  | Validation | cặp ghép | 0,991 (0,436) | 0,4% (0,1%) | 31,7% (0,0%) |
+  | Validation | cặp ghép, cắt lại | 0,977 (0,438) | 1,1% (1,3%) | 30,2% (0,2%) |
+  | Validation | cặp ghép, 160 px JPEG 60, cắt lại | 0,810 | 0,7% | 0,0% |
+  | Validation | cặp ghép, 96 px JPEG 30, cắt lại | 0,608 | 0,0% | 0,1% |
+  | Test | ảnh gốc, cắt lại | 0,962 (0,953) | 2,5% | 72,3% |
+  | Test | cặp ghép, cắt lại | 0,908 (0,383) | 2,3% | 15,7% (0,0%) |
+  | Test | cặp ghép, 160 px JPEG 60, cắt lại | 0,728 | 0,7% | 0,1% |
+
+  Ảnh ghép rõ nét: từ không bắt được gì lên bắt khoảng 16–30% mỗi khung hình. Chỉ cần nén nhẹ (160 px, JPEG 60) là gần như không bắt được nữa, nên trong cuộc gọi Zoom nhiều khả năng vẫn chưa cảnh báo. Trên Test, báo nhầm tại ngưỡng là 2,3–2,5%, cao hơn mức 1% chọn trên Validation.
+- ✅ Đổi mô hình đang phục vụ sang `finetune_swap` (`--save-threshold` trên Validation đã cắt lại, rồi `src/model/export_onnx.py --name finetune_swap`): ngưỡng 0,9990, ONNX lệch PyTorch nhiều nhất 3,4e-4 logit trên 65 ảnh validation. Bản cũ giữ ở `models/detector_finetune_aug.onnx.bak` và `.json.bak` để quay lại. Thử qua API: ảnh thật 0,008; hai ảnh ghép của Test 0,989 và 0,965, đều dưới ngưỡng
+- ✅ Gọi thử lại qua Zoom web với `finetune_swap`, mặt ghép bằng Deep-Live-Cam: khoảng 5 phút, 176 khung hình có mặt. Điểm trung vị 0,96 (lần trước với `finetune_aug`: 0,07), 131 khung ≥ 0,9, cao nhất 0,9988, ngưỡng 0,9990 → không cảnh báo lần nào, sát ngưỡng. Lời nói: không có yêu cầu chuyển tiền
+- ✅ Gọi mặt thật (tắt Deep-Live-Cam) qua Zoom với `finetune_swap`, khoảng 2 phút, 25 khung hình có mặt: điểm trung vị khoảng 0,6, thấp nhất 0,01, cao nhất 0,9996; 4 khung ≥ 0,999, vượt ngưỡng. Không cảnh báo chỉ nhờ quy tắc 3 trong 5 khung. Mặt ghép (trung vị 0,96) và mặt thật chồng lên nhau nhiều, không ngưỡng nào tách được: mô hình phản ứng với hình đã qua Zoom nhiều hơn với dấu hiệu ghép mặt. Ít khung hình, chỉ là xu hướng
+- ✅ Quay lại `finetune_aug` (chép lại từ `models/detector_finetune_aug.onnx.bak` và `.json.bak`, ngưỡng 0,9993): với mặt thật qua Zoom nó chấm 0,00–0,10 nên không báo nhầm, dù không bắt được mặt ghép. `finetune_swap` vẫn giữ trong `models/` để so sánh
+- ✅ Thử clip ghép mặt bằng FaceFusion 3.9.2 (mô hình `hyperswap_1a_256`, khác inswapper) qua nút "Phát một clip", với `finetune_aug` đang phục vụ: clip khoảng 11 giây, 1 mặt, khoảng 25 khung hình được chấm. Điểm 0,0000–0,0063, chỉ một khung lên 0,65; ngưỡng 0,9993 → không cảnh báo. Lời nói bắt được yêu cầu chuyển tiền và mở hộp xác minh. Một clip, chỉ là xu hướng: mô hình chưa bắt được kiểu ghép của hyperswap
+- ✅ Đo `finetune_swap` trên đúng clip FaceFusion đó, mọi khung hình (341 khung, 30 khung/giây, khung nào cũng thấy mặt), cùng đường cắt mặt với API, chạy trên khung gốc chưa nén JPEG như web: trung vị 0,028, cao nhất 0,9923, 8 khung ≥ 0,9, 0 khung ≥ ngưỡng 0,9990 → giả lập 1 khung/giây như web thì không cảnh báo. `finetune_aug` trên cùng khung: trung vị 0,0003, cao nhất 0,386. Đổi sang `finetune_swap` không giúp bắt được clip này; cần ảnh ghép bằng hyperswap/FaceFusion khi train
+- ✅ Tạo cặp thật/ghép kiểu FaceFusion (`src/data/make_swaps.py --model hyperswap --seed 43` → `data/raw/swap_hyperswap/`): mô hình `hyperswap_1a_256` (giấy phép ResearchRAIL, chỉ cho nghiên cứu), làm theo mặc định của FaceFusion 3.9 (căn mặt `arcface_128` 256×256, không trộn danh tính đích, mặt nạ hộp làm mờ 0,3); khác FaceFusion ở chỗ lấy 5 điểm mốc từ YuNet. Chạy trên CPU khoảng 0,3 giây mỗi ảnh (đổi sang PyTorch cho ra NaN). Seed khác inswapper để chọn ảnh thật khác. Đã tạo 4.000 Train, 1.000 Validation, 1.000 Test; bỏ qua ảnh không thấy mặt: 39, 6, 145
+- ✅ Mốc trước khi train: `finetune_swap` trên 1.000 cặp thật/ghép hyperswap của Validation, cắt lại như khi chạy thật (`evaluate.py --hyperswap --recrop`): AUC 0,744, bắt 0,9% ảnh ghép ở mức báo nhầm 1% (với inswapper trên Test: AUC 0,908)
+- ✅ Train tiếp từ `finetune_swap` có thêm 4.000 cặp hyperswap (`train.py --mode finetune --augment --swap --hyperswap --init finetune_swap --epochs 3 --name finetune_hyperswap`): 3 vòng, train 20 phút (1.220 giây), GPU cao nhất 72°C, không phải tạm nghỉ. Validation (5.000 ảnh gốc + 1.000 cặp inswapper + 1.000 cặp hyperswap) AUC theo vòng 0,9898 → 0,9930 → 0,9931, bắt được ở báo nhầm 1%: 88,6% → 89,8% → 91,0%; tốt nhất ở vòng 3. Không so thẳng với `finetune_swap` (0,9936) vì tập Validation có thêm cặp hyperswap. Lần chạy đầu dừng ở vòng 1 bước 600/1.125 vì chạy cùng lúc với `finetune_video` trên một GPU (200 giây mỗi 100 bước, bình thường 30 giây); chạy lại từ đầu sau khi phiên kia xong hẳn
+- ✅ Đo `finetune_hyperswap` (`evaluate.py`), ngưỡng chọn trên Validation bản gốc (31.723 ảnh, báo nhầm 1%): 0,759, AUC 0,9921, bắt 90,8%. Các cặp thật/ghép, cắt lại như khi chạy thật (trong ngoặc: `finetune_swap`):
+  - Hyperswap Validation, 2.000 ảnh: AUC 0,980 (0,744), bắt 65,7% ở báo nhầm 1% (0,9%)
+  - Hyperswap Test, 2.000 ảnh: AUC 0,897, bắt 27,6% ở báo nhầm 1%. Thấp hơn Validation nhiều; chưa rõ vì sao (Test bỏ 145 ảnh không thấy mặt, Validation bỏ 6)
+  - Inswapper Test, 2.000 ảnh: AUC 0,946 (0,908), bắt 42,2% ở báo nhầm 1% (1,3%): kiểu ghép cũ cũng tốt lên
+  - Ở ngưỡng 0,759, ảnh thật đã cắt lại bị báo nhầm 4,2% (hyperswap Validation), 10,6% (hyperswap Test), 9,8% (inswapper Test): ngưỡng chọn trên ảnh gốc quá thấp cho đường chạy thật
+  - Clip FaceFusion (341 khung, khung gốc): trung vị 0,925, cao nhất 0,9996, 189 khung ≥ 0,9, 251 khung ≥ 0,759; giả lập web 1 khung/giây: tới 5/5 khung vượt ngưỡng (`finetune_aug`: cao nhất 0,386, 0/5). Ngưỡng này quá thấp, xem dòng dưới
+  - Ngưỡng chọn trên Validation đã cắt lại như khi chạy thật (31.723 ảnh, báo nhầm 1%, cách chọn ngưỡng cho mô hình phục vụ; ghi ra file tạm, `models/detector.json` không đổi): 0,9797. AUC 0,985, bắt 77,5% (`finetune_aug` đang phục vụ: AUC 0,982, bắt 58,6%; `finetune_swap`: 0,986, 77,4%)
+  - Clip FaceFusion ở ngưỡng 0,9797: 93/341 khung vượt ngưỡng; giả lập web 1 khung/giây: tới 4/5 khung vượt ngưỡng trong một cửa sổ → với quy tắc 2 trong 5 thì có cảnh báo (`finetune_aug`: 0/5)
+  - Video gốc mặt thật của chính clip đó (trước khi ghép, 720×1280, 341 khung, quay điện thoại, không qua Zoom): trung vị 0,173, cao nhất 0,9865, 14 khung ≥ 0,9, 1/341 khung ≥ ngưỡng 0,9797; giả lập web: nhiều nhất 1/5 → không cảnh báo, nhưng có thể có 1 ảnh chụp khung đỏ (`finetune_aug`: trung vị 0,003, 0/341). Cùng người, cùng cảnh: mặt ghép trung vị 0,925, mặt thật 0,173. Một cặp video, chưa thử mặt thật qua webcam/Zoom
+- ✅ Đổi mô hình đang phục vụ sang `finetune_hyperswap` (`src/model/export_onnx.py --name finetune_hyperswap`, ONNX lệch PyTorch nhiều nhất 1,1e-4 logit trên 65 ảnh validation; `models/detector.json` ngưỡng 0,9797 chọn trên Validation đã cắt lại). Bản `finetune_aug` giữ ở `models/detector_finetune_aug.onnx.bak` và `.json.bak` để quay lại. Thử trên web (nút "Phát một clip", 1 khung/giây, quy tắc 2 trong 5):
+  - Clip FaceFusion: điểm từng giây 0,62–0,998; cảnh báo bật ở giây 11 (2/5), chụp 3 ảnh khung đỏ. Khoảng 4 giây đầu chưa có điểm vì lần đầu có khung vượt ngưỡng server mới nạp PyTorch để vẽ heatmap
+  - Video gốc mặt thật của clip đó: điểm 0,04–0,92, 0/5 khung vượt ngưỡng, không cảnh báo, không có ảnh chụp
+  - Chưa thử mặt thật qua webcam/Zoom
+- ✅ Chọn nguồn video người thật để train: Pexels và Pixabay cấm dùng nội dung cho machine learning khi chưa được cho phép (điều khoản mục 8), nên không dùng. Dùng RAVDESS (Zenodo 1188976, CC BY-NC-SA 4.0, phi thương mại, phải trích dẫn Livingstone & Russo 2018): 24 diễn viên (12 nữ, 12 nam) nói thẳng vào camera, 720p H.264. Giới hạn: quay trong phòng thu, cùng nền và ánh sáng. Video tự quay của người dùng bổ sung độ đa dạng và làm tập kiểm tra
+- ✅ Tải video lời nói của 12 diễn viên RAVDESS (01–12, 6 nam 6 nữ) vào `data/raw/ravdess/`: 720 clip, 3,2 GB, 1280×720, 29,97 khung/giây, mỗi clip khoảng 3–4 giây; chỉ giữ bản có tiếng. Chia theo người: train 01–08, validation 09–10, test 11–12
+- 🔄 Tạo khung hình video thật/ghép đã nén (`src/data/make_video_set.py` → `data/raw/video_set/`): mỗi clip lấy 1 trong 8 khung, ghép mặt từng khung bằng inswapper (clip chẵn: mặt người khác lấy từ bộ ảnh cùng tập; clip lẻ: chính mặt diễn viên lấy từ clip khác), nén cả bản thật lẫn bản ghép bằng H.264 của Windows ở cùng độ phân giải chọn ngẫu nhiên trong 720/480/360/240 dòng, cắt mặt như khi chạy thật, mỗi clip 6 khung. Khoảng 5 giây mỗi clip trên CPU. Chia theo người, mỗi tập có cả nam lẫn nữ: Train 01–04 và 07–10, Validation 05 và 12, Test 06 và 11. Đã dừng một lần ở 338/720 clip; chạy lại cùng lệnh thì bỏ qua clip đã xong (đã kiểm tra: diễn viên 01–04 không tạo thêm ảnh nào)
+- ✅ Train tiếp từ `finetune_swap` có thêm khung hình video (`src/model/train.py --mode finetune --augment --swap --video --init finetune_swap --train-size 10000 --epochs 3 --name finetune_video`; bớt ảnh gốc còn 10.000 để khung hình video chiếm phần lớn hơn). Lần chạy đầu trên 4 diễn viên đã dừng giữa vòng 1 để chờ đủ dữ liệu; lần chạy đủ dữ liệu: 3 vòng, 36 phút (chạy chung GPU với một tiến trình khác), GPU cao nhất 68°C, không phải tạm nghỉ. Validation chung (ảnh gốc + cặp ghép + khung video) AUC theo vòng 0,9912 → 0,9920 → 0,9959, chọn ngưỡng trên Validation video, đo theo khung và theo clip
+- ✅ Chọn ngưỡng trên khung thật của Validation video (diễn viên 05, 12; báo nhầm 1%): 0,0144. `models/detector.json` đã trả lại `finetune_aug` sau khi đo; app chưa đổi. Kết quả:
+
+  | Mô hình | Tập | AUC khung | AUC clip | Báo nhầm khung / clip | Bắt khung / clip |
+  |---|---|---|---|---|---|
+  | `finetune_video` | Test video (06, 11) | 1,000 | 1,000 | 6,9% / 5,8% | 100% / 100% |
+  | `finetune_swap` | Test video | 0,990 | 0,996 | – | – |
+  | `finetune_aug` | Test video | 0,443 | 0,426 | 0% | 0% (ngưỡng 0,9993) |
+  | `finetune_video` | Validation ảnh gốc, cắt lại | 0,986 | – | 27,8% | 99,6% |
+  | `finetune_video` | Test cặp ghép ảnh tĩnh, cắt lại | 0,939 | – | 53,1% | 99,2% |
+
+  Đáng ngờ: `finetune_swap` chưa từng thấy khung video mà vẫn đạt AUC 0,990, nghĩa là khung ghép trong bộ video quá dễ phân biệt. Nghi mô hình học "mặt mờ hơn phần còn lại là giả": video RAVDESS quay trong phòng thu rất nét, còn mặt ghép là ảnh 128 px phóng to. Webcam thật thì mặt cũng mờ, nên dễ báo nhầm (khớp với cuộc gọi mặt thật qua Zoom ở trên, điểm tới 0,9996). Ngưỡng 0,0144 làm báo nhầm 27,8% trên ảnh thật thường. Chưa đưa vào app
+- ✅ Tách Test video theo độ phân giải và kiểu ghép: `finetune_video` AUC 1,000 ở cả 240/360/480/720 dòng và cả hai kiểu ghép; `finetune_swap` (chưa học video) 0,983–0,996 theo độ phân giải, ghép chính mặt mình 0,999, ghép mặt người khác 0,980. Ngay cả 240 dòng vẫn dễ vì RAVDESS quay cận mặt (mặt cao khoảng 150 px ở 240 dòng). Ghép chính mặt mình lại là kiểu dễ nhất, nên dấu hiệu mô hình dùng không phải danh tính mà là chất lượng vùng mặt (mặt 128 px phóng to trên nền quay phòng thu sắc nét). Cần thử trên webcam thật trước khi tin số này
+- ✅ Thử trên một cặp video điện thoại của người dùng (720×1280, 11,4 giây, cùng cảnh: bản mặt thật và bản đã ghép mặt; chưa rõ bản ghép làm bằng công cụ nào), chấm 114 khung mỗi bản theo đúng cách app cắt mặt:
+
+  | Mô hình | AUC khung | Trung vị ghép / thật | Vượt ngưỡng: ghép / thật |
+  |---|---|---|---|
+  | `finetune_aug` (đang phục vụ) | 0,198 | 0,0003 / 0,0031 | 0 / 0 (ngưỡng 0,9993) |
+  | `finetune_swap` | 0,535 | 0,029 / 0,016 | 0 / 2 (ngưỡng 0,9990) |
+  | `finetune_video` | 0,845 | 0,0117 / 0,0015 | 50 / 7 (ngưỡng 0,0144) |
+  | `finetune_hyperswap` (phiên khác train) | 0,905 | 0,918 / 0,188 | chưa có ngưỡng |
+
+  Với `finetune_video`, điểm trung bình cả clip: ghép 0,024, thật 0,004, nên theo clip thì phân loại đúng cả hai. Mặt thật webcam không bị chấm cao như lo ngại (báo nhầm 7/114 khung). Chỉ một người, một cặp clip 11 giây: chỉ là xu hướng
+- ✅ So `finetune_video` với `finetune_hyperswap` (mô hình phiên khác đưa vào app, ngưỡng 0,9797 chọn trên Validation ảnh đã cắt lại). Ngưỡng mỗi mô hình chọn trên Validation video (khung: báo nhầm 1%; clip: điểm trung bình, báo nhầm 5%), đo trên Test video (06, 11; 240 clip) và cặp video của người dùng:
+
+  | | `finetune_video` | `finetune_hyperswap` |
+  |---|---|---|
+  | Test khung: AUC | 1,000 | 0,860 |
+  | Test khung tại ngưỡng Validation: bắt / báo nhầm | 100% / 6,9% (ngưỡng 0,0144) | 10,6% / 0,0% (ngưỡng 0,9994) |
+  | Test clip: AUC | 1,000 | 0,905 |
+  | Test clip tại ngưỡng Validation: bắt / báo nhầm | 100% / 29,2% (ngưỡng 0,0030) | 60,8% / 2,5% (ngưỡng 0,889) |
+  | Clip người dùng theo ngưỡng clip | ghép: bắt; thật: báo nhầm (0,004 > 0,003) | ghép: sót (0,796 < 0,889); thật: đúng |
+  | Ngưỡng đang phục vụ 0,9797, khung Test: bắt / báo nhầm | – | 46,9% / 2,4% |
+  | Ngưỡng 0,9797, khung người dùng: ghép / thật vượt | – | 34/114 / 0/114 |
+
+  `finetune_video` xếp hạng thật/ghép rất tốt trên RAVDESS nhưng điểm mặt thật dồn sát 0 nên ngưỡng không chuyển được từ Validation sang Test (báo nhầm clip 29%) và báo nhầm cả clip thật của người dùng. `finetune_hyperswap` kém hơn trên RAVDESS nhưng ổn định hơn: với ngưỡng đang phục vụ bắt khoảng 30–47% khung ghép, gần như không báo nhầm. Giữ `finetune_hyperswap` trong app
+- ⬜ Quay màn hình các cuộc gọi Zoom thật, cả mặt thật lẫn mặt ghép, cắt khung hình, chia theo từng cuộc gọi thành train / chọn ngưỡng / kiểm tra, rồi train lại. Cần người dùng quay (việc của người dùng)
 
 ## Rủi ro đã biết
 

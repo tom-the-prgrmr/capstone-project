@@ -5,8 +5,8 @@
 ## Hệ thống làm gì
 
 1. Bạn mở trang web cạnh cuộc gọi và chia sẻ tab cuộc gọi (Meet, Teams, Zoom bản web).
-2. Mỗi giây một khung hình được chấm điểm. 3 trong 5 khung hình gần nhất bị nghi là giả thì trang báo đỏ, tô vùng mặt đáng ngờ.
-3. Mỗi 10 giây tiếng được chuyển thành văn bản. Có ai yêu cầu chuyển tiền thì trang bắt bạn xác minh qua kênh khác, dù khuôn mặt trông thật tới đâu.
+2. Mỗi giây ba khung hình được chấm điểm. 4 trong 15 khung hình gần nhất (5 giây) bị nghi là giả thì trang báo đỏ, tô vùng mặt đáng ngờ.
+3. Tiếng được chuyển thành văn bản theo thời gian thực, từng từ trong lúc nói (OpenAI Realtime, `gpt-live-transcribe`; không kết nối được thì cắt đoạn 5 giây). Có ai yêu cầu chuyển tiền thì câu đó được tô đỏ trong ô lời thoại và dòng trạng thái chuyển sang cảnh báo, dù khuôn mặt trông thật tới đâu.
 
 Hình, tiếng và lời nói không được lưu. Tiếng có đi qua máy chủ OpenAI để chuyển thành văn bản.
 
@@ -24,7 +24,7 @@ Hình, tiếng và lời nói không được lưu. Tiếng có đi qua máy ch�
 | Mô hình khuôn mặt, trên tập test | AUC 0,967 (baseline 0,832) |
 | Ở ngưỡng đang dùng, trên tập test | Báo nhầm 1,2% khung hình thật, bắt 56,1% khung hình giả |
 | Bắt yêu cầu chuyển tiền trong lời nói | 98,5%, hỏi thừa 2,4% (150 câu thoại giả lập) |
-| Độ trễ | 21 ms mỗi khung hình trên CPU; khoảng 12 giây cho lời nói |
+| Độ trễ | 21 ms mỗi khung hình trên CPU; chữ hiện trong lúc nói, cảnh báo lời nói khoảng 1–2 giây sau khi nói hết câu |
 | Chi phí API | Khoảng 0,19 USD mỗi giờ gọi (ước tính) |
 
 Điểm yếu đã biết:
@@ -68,9 +68,16 @@ Mọi lệnh chạy từ thư mục gốc.
 ```bash
 python src/data/find_duplicates.py      # tìm ảnh trùng giữa các tập, để loại khi chấm
 python src/model/train.py --mode finetune --augment --name finetune_aug      # khoảng 24 phút trên GTX 1650
-python -m src.model.evaluate --name finetune_aug --split Validation --recrop --save-threshold   # chọn ngưỡng cảnh báo
-python -m src.model.export_onnx --name finetune_aug                          # xuất models/detector.onnx cho API
+# ảnh ghép mặt kiểu Deep-Live-Cam (inswapper) và FaceFusion (hyperswap), cần mô hình trong models/swap/
+python -m src.data.make_swaps --split Train --count 4000                     # lặp lại cho Validation và Test, --count 1000
+python -m src.data.make_swaps --model hyperswap --seed 43 --split Train --count 4000
+python src/model/train.py --mode finetune --augment --swap --init finetune_aug --epochs 3 --name finetune_swap
+python src/model/train.py --mode finetune --augment --swap --hyperswap --init finetune_swap --epochs 3 --name finetune_hyperswap   # khoảng 20 phút
+python -m src.model.evaluate --name finetune_hyperswap --split Validation --recrop --save-threshold   # chọn ngưỡng cảnh báo
+python -m src.model.export_onnx --name finetune_hyperswap                    # xuất models/detector.onnx cho API
 ```
+
+Mô hình đang phục vụ là `finetune_hyperswap` (ngưỡng 0,9797). Các thí nghiệm bên dưới vẫn ghi `finetune_aug`, bản trước đó, để khớp với số trong báo cáo.
 
 Train bị ngắt thì chạy lại với `--resume`. Baseline để so sánh: `--mode frozen`.
 
