@@ -4,10 +4,14 @@
     python src/model/train.py --mode finetune    # học cả mạng
     python src/model/train.py --mode finetune --resume   # chạy tiếp sau khi bị ngắt
     python src/model/train.py --mode finetune --augment --name finetune_aug   # thêm augmentation kiểu video call
+    python src/model/train.py --mode finetune --augment --swap --init finetune_aug --epochs 3 --name finetune_swap   # thêm ảnh ghép mặt kiểu Deep-Live-Cam
+    python src/model/train.py --mode finetune --augment --swap --video --init finetune_swap --epochs 3 --name finetune_video   # thêm khung hình video thật/ghép đã nén
+    python src/model/train.py --mode finetune --augment --swap --hyperswap --init finetune_swap --epochs 3 --name finetune_hyperswap   # thêm ảnh ghép kiểu FaceFusion
 
 Hai chế độ chỉ khác một điểm: thân mạng có được học hay không.
 """
 import argparse
+import copy
 import sys
 import io
 import json
@@ -22,12 +26,15 @@ import torch
 import torchvision
 from PIL import Image
 from sklearn.metrics import roc_auc_score
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import ConcatDataset, DataLoader, Subset
 from torchvision import transforms
 from torchvision.datasets import ImageFolder
 
 DATA_DIR = Path("data/raw/deepfake_real_images/Dataset")
 DUPLICATES_PATH = Path("data/processed/duplicates.json")
+SWAP_DIR = Path("data/raw/swap")
+HYPERSWAP_DIR = Path("data/raw/swap_hyperswap")  # src/data/make_swaps.py --model hyperswap (kiểu FaceFusion)
+VIDEO_SET_DIR = Path("data/raw/video_set")  # src/data/make_video_set.py
 MODEL_DIR = Path("models")
 RESULTS_PATH = Path("results/detector.jsonl")
 HEAD_LR = 1e-3
@@ -86,6 +93,24 @@ def load_split(split: str, transform) -> ImageFolder:
     return data
 
 
+def swap_pairs(data: ImageFolder, split: str, root: Path | None = None) -> ImageFolder:
+    """Các cặp (ảnh thật gốc, ảnh ghép mặt) do src/data/make_swaps.py tạo, dùng cùng transform với `data`.
+    `root` là SWAP_DIR (mặc định; inswapper, kiểu Deep-Live-Cam) hoặc HYPERSWAP_DIR (kiểu FaceFusion)."""
+    root = root or SWAP_DIR  # đọc lúc gọi, không lúc định nghĩa, để test đổi được SWAP_DIR
+    pairs = copy.copy(data)
+    fakes = sorted((root / split).glob("*.jpg"))
+    assert fakes, f"chưa có ảnh ghép trong {root / split}: chạy python -m src.data.make_swaps --split {split}"
+    pairs.samples = [s for fake in fakes for s in ((str(fake), 0), (str(DATA_DIR / split / "Real" / fake.name), 1))]
+    return pairs
+
+
+def video_frames(split: str, transform) -> ImageFolder:
+    """Khung hình mặt cắt từ video RAVDESS thật và bản ghép mặt, đã nén H.264 (src/data/make_video_set.py)."""
+    data = ImageFolder(VIDEO_SET_DIR / split, transform)
+    assert data.classes == ["Fake", "Real"], data.classes
+    return data
+
+
 def subset(dataset: ImageFolder, size: int, seed: int) -> Subset:
     order = np.random.default_rng(seed).permutation(len(dataset))
     return Subset(dataset, order[:size].tolist())
@@ -126,6 +151,10 @@ def main() -> None:
     # mặc định tắt: GTX 16xx cho ra NaN khi tính nửa độ chính xác, và cũng không nhanh hơn
     parser.add_argument("--amp", action="store_true", help="bật tính toán nửa độ chính xác (không dùng được trên GTX 16xx)")
     parser.add_argument("--augment", action="store_true", help="augmentation kiểu video call: cắt lệch, đổi tỷ lệ, thu nhỏ, nén JPEG")
+    parser.add_argument("--swap", action="store_true", help="thêm mọi cặp thật/ghép mặt kiểu Deep-Live-Cam (src/data/make_swaps.py) vào train và validation")
+    parser.add_argument("--hyperswap", action="store_true", help="thêm mọi cặp thật/ghép mặt kiểu FaceFusion (make_swaps.py --model hyperswap) vào train và validation")
+    parser.add_argument("--video", action="store_true", help="thêm khung hình video thật/ghép đã nén (src/data/make_video_set.py) vào train và validation")
+    parser.add_argument("--init", help="bắt đầu từ mô hình đã train này (tên lần chạy) thay vì từ ImageNet")
     parser.add_argument("--resume", action="store_true", help="chạy tiếp từ vòng học đã lưu gần nhất")
     args = parser.parse_args()
 
@@ -150,9 +179,18 @@ def main() -> None:
 
     train_data = load_split("Train", AUGMENT_TRANSFORM if args.augment else TRAIN_TRANSFORM)
     val_data = load_split("Validation", VAL_TRANSFORM)
-    val_loader = DataLoader(subset(val_data, args.val_size, args.seed), args.batch_size * 2, num_workers=args.workers)
+    val_set = subset(val_data, args.val_size, args.seed)
+    if args.swap:
+        val_set = ConcatDataset([val_set, swap_pairs(val_data, "Validation")])
+    if args.hyperswap:
+        val_set = ConcatDataset([val_set, swap_pairs(val_data, "Validation", HYPERSWAP_DIR)])
+    if args.video:
+        val_set = ConcatDataset([val_set, video_frames("Validation", VAL_TRANSFORM)])
+    val_loader = DataLoader(val_set, args.batch_size * 2, num_workers=args.workers)
 
     model = build_model().to(device)
+    if args.init and not args.resume:
+        model.load_state_dict(torch.load(MODEL_DIR / f"detector_{args.init}_best.pt", map_location=device))
     frozen = args.mode == "frozen"
     for param in model.features.parameters():
         param.requires_grad = not frozen
@@ -178,7 +216,14 @@ def main() -> None:
         started = time.time()
         # seed theo vòng học để thứ tự ảnh giống nhau dù chạy liền hay chạy tiếp
         generator = torch.Generator().manual_seed(args.seed + epoch)
-        loader = DataLoader(subset(train_data, args.train_size, args.seed), args.batch_size, shuffle=True,
+        train_set = subset(train_data, args.train_size, args.seed)
+        if args.swap:
+            train_set = ConcatDataset([train_set, swap_pairs(train_data, "Train")])
+        if args.hyperswap:
+            train_set = ConcatDataset([train_set, swap_pairs(train_data, "Train", HYPERSWAP_DIR)])
+        if args.video:
+            train_set = ConcatDataset([train_set, video_frames("Train", train_data.transform)])
+        loader = DataLoader(train_set, args.batch_size, shuffle=True,
                             generator=generator, num_workers=args.workers, drop_last=True)
         model.train()
         if frozen:

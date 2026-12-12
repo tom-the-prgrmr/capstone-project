@@ -4,6 +4,7 @@ torchvision==0.20.1
 opencv-python
 onnx
 onnxruntime
+onnx2torch  # chỉ src/data/make_swaps.py dùng, để chạy mô hình ghép mặt trên GPU
 fastapi
 uvicorn
 python-multipart
