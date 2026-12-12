@@ -13,6 +13,9 @@ const router = createBrowserRouter([
   },
 ])
 
+// service worker để cài web thành app trên điện thoại và nhận video chia sẻ vào app; chỉ bản build, không khi dev
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RouterProvider router={router} />

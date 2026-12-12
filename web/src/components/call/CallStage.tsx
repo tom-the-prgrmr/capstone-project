@@ -44,8 +44,8 @@ export default function CallStage({ videoRef, overlayRef, running, clip, paused,
 
   return (
     <GlassCard tone="thin" className="p-2">
-      {/* khung cố định 16:9; video và canvas cùng thu kiểu object-contain nên khung mặt vẫn trùng khít khi có viền đen */}
-      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-[0.85rem] bg-black">
+      {/* khung cố định: dọc 3:4 trên điện thoại (video quay màn hình cuộc gọi là dọc), 16:9 trên máy tính; video và canvas cùng thu kiểu object-contain nên khung mặt vẫn trùng khít khi có viền đen */}
+      <div className="relative grid aspect-[3/4] place-items-center sm:aspect-video overflow-hidden rounded-[0.85rem] bg-black">
         {/* không dùng autoPlay: Chrome tự dừng video autoplay tắt tiếng khi cuộn khuất; useCallCheck tự gọi play() */}
         <video ref={videoRef} muted playsInline className={`absolute inset-0 h-full w-full object-contain ${running ? '' : 'hidden'}`} />
         <canvas ref={overlayRef} aria-hidden="true" className={`absolute inset-0 h-full w-full object-contain ${running ? '' : 'hidden'}`} />

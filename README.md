@@ -10,6 +10,8 @@
 
 Hình, tiếng và lời nói không được lưu. Tiếng có đi qua máy chủ OpenAI để chuyển thành văn bản.
 
+**Trên điện thoại:** trình duyệt điện thoại không chia sẻ được màn hình của app khác, nên không kiểm tra được trong lúc gọi. Hãy quay màn hình cuộc gọi bằng tính năng có sẵn của máy, rồi bấm "Chọn video cuộc gọi đã quay" (hoặc trên Android, sau khi cài web thành app, chia sẻ video từ thư viện ảnh vào app). Cài thành app và chia sẻ video cần mở web qua HTTPS, ví dụ triển khai lên máy chủ có HTTPS hoặc dùng một đường hầm như `cloudflared tunnel --url http://localhost:8000`; qua `http://` trong mạng nội bộ thì vẫn chọn video được.
+
 ## Tài liệu
 
 - [docs/bao_cao.md](docs/bao_cao.md): báo cáo 8 mục

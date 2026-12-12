@@ -11,6 +11,7 @@ Mọi đường dẫn khác trả về web React đã build ở web/dist.
 """
 import json
 import os
+import threading
 import time
 import unicodedata
 from contextlib import asynccontextmanager
@@ -40,9 +41,20 @@ REALTIME_TOKEN_SECONDS = 60  # khóa chỉ cần sống tới lúc trình duyệ
 state: dict = {}
 
 
+def preload_heatmap_model() -> None:
+    """Nạp sẵn bản PyTorch để vẽ heatmap (khoảng 4 giây). Nạp muộn thì khung đáng ngờ đầu tiên phải chờ,
+    các khung gửi tới trong lúc đó bị bỏ và cảnh báo khuôn mặt có thể không bật ở lần kiểm tra đầu."""
+    try:
+        from src.model.gradcam import deployed_model
+        deployed_model()
+    except Exception:  # thiếu file .pt hay lỗi khác: lần vẽ heatmap thật sẽ nạp lại và báo lỗi rõ
+        pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     state["detector"] = Detector()
+    threading.Thread(target=preload_heatmap_model, daemon=True).start()
     load_dotenv()
     state["openai"] = OpenAI() if os.getenv("OPENAI_API_KEY") else None
     LOG_PATH.parent.mkdir(exist_ok=True)
@@ -204,6 +216,9 @@ def stats() -> dict:
     }
 
 
+# file ở gốc web/dist (từ web/public): biểu tượng, manifest và service worker để cài thành app trên điện thoại
+PUBLIC_FILES = {"favicon.svg", "manifest.json", "sw.js", "icon-192.png", "icon-512.png"}
+
 if (WEB_DIR / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets"), name="assets")
 
@@ -215,7 +230,8 @@ def web(path: str) -> FileResponse:
         raise HTTPException(404, "Không có API này")
     if not (WEB_DIR / "index.html").is_file():
         raise HTTPException(503, "Chưa build web: chạy `npm run build` trong thư mục web")
-    if path == "favicon.svg":
-        return FileResponse(WEB_DIR / "favicon.svg")
+    if path in PUBLIC_FILES and (WEB_DIR / path).is_file():
+        # service worker phải luôn lấy bản mới, nếu không app trên điện thoại giữ mãi bản cũ
+        return FileResponse(WEB_DIR / path, headers={"Cache-Control": "no-cache"} if path == "sw.js" else None)
     # không cho trình duyệt giữ bản index.html cũ sau khi web được build lại
     return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})

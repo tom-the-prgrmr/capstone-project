@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { config } from '../config'
 import { checkAudio, checkFrame, checkText, reportFalseAlarm } from '../lib/api'
 import { recordChunks } from '../lib/audioChunks'
+import { clipAudioStream } from '../lib/clipAudio'
 import { drawFaces } from '../lib/drawFaces'
 import { startRealtimeTranscription } from '../lib/realtimeTranscription'
 import type { CallReading, CallStatus, Capture, TranscriptLine } from '../types/call'
@@ -254,7 +255,7 @@ export function useCallCheck() {
         // clip phát lại sau khi hết: track tiếng cũ đã kết thúc, đưa track mới vào cùng kết nối
         const onPlay = () => {
           if (stream.getAudioTracks()[0]?.readyState !== 'ended') return
-          const track = (video as HTMLVideoElement & { captureStream(): MediaStream }).captureStream().getAudioTracks()[0]
+          const track = clipAudioStream(video).getAudioTracks()[0]
           if (!track) return
           stream.getTracks().forEach((old) => stream.removeTrack(old))
           stream.addTrack(track)
@@ -306,8 +307,8 @@ export function useCallCheck() {
           video.muted = true
           await video.play()
         }
-        // clip: lấy tiếng từ chính thẻ video (captureStream chưa có trong kiểu của TypeScript)
-        const heard = typeof source === 'string' ? (video as HTMLVideoElement & { captureStream(): MediaStream }).captureStream() : source
+        // clip: lấy tiếng từ chính thẻ video
+        const heard = typeof source === 'string' ? clipAudioStream(video) : source
         const hasAudio = heard.getAudioTracks().length > 0
         audioRef.current = hasAudio ? new MediaStream(heard.getAudioTracks()) : null
         setAudioNote(hasAudio ? 'Đang mở kết nối nghe lời nói…' : 'Không có tiếng: chỉ đang kiểm tra hình')

@@ -1,6 +1,5 @@
 import { config } from '../config'
-
-type CapturableVideo = HTMLVideoElement & { captureStream(): MediaStream }
+import { clipAudioStream } from './clipAudio'
 
 /**
  * Cách dự phòng khi không mở được OpenAI Realtime: cắt tiếng thành từng đoạn, mỗi đoạn là một file hoàn chỉnh
@@ -35,7 +34,7 @@ export function recordChunks(stream: MediaStream, video: HTMLVideoElement, onChu
   const onPlay = () => {
     // phát lại sau khi clip hết: track tiếng cũ không ghi được nữa (MediaRecorder báo NotSupportedError), lấy track mới
     if (recorder.state === 'inactive') {
-      stream = new MediaStream((video as CapturableVideo).captureStream().getAudioTracks())
+      stream = clipAudioStream(video)
       return record()
     }
     if (recorder.state !== 'paused') return
