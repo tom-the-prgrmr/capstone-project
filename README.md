@@ -103,6 +103,16 @@ docker run -p 8000:8000 --env-file .env deepfake-call
 
 Khi sửa giao diện: chạy `uvicorn` như trên, rồi chạy `npm run dev` trong `web/`.
 
+#### Thử bằng video mẫu
+
+`data/samples/video-test.mp4` là một đoạn quay dọc 11 giây, khuôn mặt đã bị ghép. Dùng nó để thử mà không cần webcam hay cuộc gọi thật:
+
+1. Chạy ứng dụng như trên, mở trang **Cuộc gọi**.
+2. Bấm **Phát một clip** (trên điện thoại: **Chọn video cuộc gọi đã quay**), chọn `data/samples/video-test.mp4`.
+3. Sau vài giây, khung mặt chuyển đỏ, hiện heatmap và dòng cảnh báo "khuôn mặt có thể bị làm giả".
+
+Chạy mô hình `finetune_hyperswap` trên một khung hình mỗi nửa giây: điểm giả phần lớn từ 0,85 đến 0,998, 8 trên 23 khung vượt ngưỡng 0,9797. Khoảng giữa video có vài khung chỉ 0,22–0,49 (lúc mặt nghiêng), nên cảnh báo có thể đến chậm hơn đôi chút.
+
 #### Deploy lên Hugging Face Spaces
 
 Space dựng ảnh từ `Dockerfile` ngay trên máy của Hugging Face (gói CPU miễn phí là đủ). Lấy token có quyền ghi ở huggingface.co/settings/tokens, rồi chạy từ thư mục gốc (thay `TEN/deepfake-call` bằng tên Space của bạn):
