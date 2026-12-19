@@ -68,8 +68,9 @@ def tpr_at_fpr(is_fake: np.ndarray, scores: np.ndarray, fpr: float = 0.01) -> fl
     return float((scores[is_fake == 1] > threshold).mean())
 
 
-def build_model() -> torch.nn.Module:
-    model = torchvision.models.efficientnet_b0(weights="DEFAULT")
+def build_model(pretrained: bool = True) -> torch.nn.Module:
+    # pretrained=False khi sắp nạp file .pt: khỏi tải trọng số ImageNet (container không có mạng hay ~/.cache vẫn chạy)
+    model = torchvision.models.efficientnet_b0(weights="DEFAULT" if pretrained else None)
     model.classifier[1] = torch.nn.Linear(1280, 1)  # một đầu ra: logit "ảnh giả"
     return model
 

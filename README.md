@@ -103,6 +103,26 @@ docker run -p 8000:8000 --env-file .env deepfake-call
 
 Khi sửa giao diện: chạy `uvicorn` như trên, rồi chạy `npm run dev` trong `web/`.
 
+#### Deploy lên Hugging Face Spaces
+
+Space dựng ảnh từ `Dockerfile` ngay trên máy của Hugging Face (gói CPU miễn phí là đủ). Lấy token có quyền ghi ở huggingface.co/settings/tokens, rồi chạy từ thư mục gốc (thay `TEN/deepfake-call` bằng tên Space của bạn):
+
+```bash
+hf auth login
+hf repo create TEN/deepfake-call --repo-type space --space_sdk docker --private
+hf upload TEN/deepfake-call deploy/hf_space_readme.md README.md --repo-type space
+hf upload TEN/deepfake-call . . --repo-type space \
+  --include Dockerfile .dockerignore requirements.txt "src/**" "results/**" "web/**" \
+    models/detector.json models/detector.onnx models/face_detection_yunet_2023mar.onnx \
+    models/detector_finetune_hyperswap_best.pt \
+  --exclude "web/node_modules/**" "web/dist/**" "**/__pycache__/**"
+```
+
+- File `.pt` phải trùng tên mô hình đang phục vụ, ghi trong `models/detector.json`. Đổi mô hình thì đổi dòng đó.
+- `OPENAI_API_KEY` thêm ở Settings → Variables and secrets của Space, dạng Secret. Không đưa `.env` lên.
+- Để Space ở chế độ riêng tư: API không có đăng nhập, ai có link cũng tiêu được key OpenAI. Muốn mở trên điện thoại thì đăng nhập Hugging Face trên trình duyệt điện thoại.
+- Log trang Giám sát nằm trong container, mất mỗi lần Space khởi động lại.
+
 ### 3. Chạy lại các thí nghiệm
 
 ```bash
