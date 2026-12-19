@@ -10,7 +10,7 @@
 
 Hình, tiếng và lời nói không được lưu. Tiếng có đi qua máy chủ OpenAI để chuyển thành văn bản.
 
-**Trên điện thoại:** trình duyệt điện thoại không chia sẻ được màn hình của app khác, nên không kiểm tra được trong lúc gọi. Hãy quay màn hình cuộc gọi bằng tính năng có sẵn của máy, rồi bấm "Chọn video cuộc gọi đã quay" (hoặc trên Android, sau khi cài web thành app, chia sẻ video từ thư viện ảnh vào app). Cài thành app và chia sẻ video cần mở web qua HTTPS, ví dụ triển khai lên máy chủ có HTTPS hoặc dùng một đường hầm như `cloudflared tunnel --url http://localhost:8000`; qua `http://` trong mạng nội bộ thì vẫn chọn video được.
+**Trên điện thoại:** trình duyệt điện thoại không chia sẻ được màn hình của app khác, nên không kiểm tra được trong lúc gọi. Hãy quay màn hình cuộc gọi bằng tính năng có sẵn của máy, rồi bấm "Chọn video cuộc gọi đã quay" (hoặc trên Android, sau khi cài web thành app, chia sẻ video từ thư viện ảnh vào app).
 
 ## Tài liệu
 
@@ -103,25 +103,17 @@ docker run -p 8000:8000 --env-file .env deepfake-call
 
 Khi sửa giao diện: chạy `uvicorn` như trên, rồi chạy `npm run dev` trong `web/`.
 
-#### Deploy lên Hugging Face Spaces
+Cài web thành app trên điện thoại và chia sẻ video vào app cần mở web qua HTTPS: triển khai lên máy chủ có HTTPS hoặc dùng đường hầm như `cloudflared tunnel --url http://localhost:8000`. Qua `http://` trong mạng nội bộ thì vẫn chọn video được.
 
-Space dựng ảnh từ `Dockerfile` ngay trên máy của Hugging Face (gói CPU miễn phí là đủ). Lấy token có quyền ghi ở huggingface.co/settings/tokens, rồi chạy từ thư mục gốc (thay `TEN/deepfake-call` bằng tên Space của bạn):
+#### Thử bằng video mẫu
 
-```bash
-hf auth login
-hf repo create TEN/deepfake-call --repo-type space --space_sdk docker --private
-hf upload TEN/deepfake-call deploy/hf_space_readme.md README.md --repo-type space
-hf upload TEN/deepfake-call . . --repo-type space \
-  --include Dockerfile .dockerignore requirements.txt "src/**" "results/**" "web/**" \
-    models/detector.json models/detector.onnx models/face_detection_yunet_2023mar.onnx \
-    models/detector_finetune_hyperswap_best.pt \
-  --exclude "web/node_modules/**" "web/dist/**" "**/__pycache__/**"
-```
+`data/samples/video-test.mp4` là một đoạn quay dọc 11 giây, khuôn mặt đã bị ghép. Dùng nó để thử mà không cần webcam hay cuộc gọi thật:
 
-- File `.pt` phải trùng tên mô hình đang phục vụ, ghi trong `models/detector.json`. Đổi mô hình thì đổi dòng đó.
-- `OPENAI_API_KEY` thêm ở Settings → Variables and secrets của Space, dạng Secret. Không đưa `.env` lên.
-- Để Space ở chế độ riêng tư: API không có đăng nhập, ai có link cũng tiêu được key OpenAI. Muốn mở trên điện thoại thì đăng nhập Hugging Face trên trình duyệt điện thoại.
-- Log trang Giám sát nằm trong container, mất mỗi lần Space khởi động lại.
+1. Chạy ứng dụng như trên, mở trang **Cuộc gọi**.
+2. Bấm **Phát một clip** (trên điện thoại: **Chọn video cuộc gọi đã quay**), chọn `data/samples/video-test.mp4`.
+3. Sau vài giây, khung mặt chuyển đỏ, hiện heatmap và dòng cảnh báo "khuôn mặt có thể bị làm giả".
+
+Giữa video có lúc mặt nghiêng, điểm tụt dưới ngưỡng, nên cảnh báo có thể đến chậm vài giây.
 
 ### 3. Chạy lại các thí nghiệm
 
@@ -155,6 +147,7 @@ src/detector.py   tìm mặt và chấm điểm khi chạy thật
 src/api.py        API, phục vụ luôn web đã build
 web/              giao diện React
 tests/            test Python
+data/samples/     video mẫu để thử
 results/          kết quả thí nghiệm
 docs/             báo cáo, sơ đồ kiến trúc, slide
 ```
