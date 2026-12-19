@@ -30,6 +30,6 @@ def grad_cam(model: torch.nn.Module, images: torch.Tensor) -> np.ndarray:
 def deployed_model() -> torch.nn.Module:
     """Bản PyTorch của đúng mô hình đang phục vụ (tên ghi trong models/detector.json)."""
     name = json.loads((MODEL_DIR / "detector.json").read_text(encoding="utf-8"))["name"]
-    model = build_model()
+    model = build_model(pretrained=False)
     model.load_state_dict(torch.load(MODEL_DIR / f"detector_{name}_best.pt", map_location="cpu", weights_only=True))
     return model.eval()
