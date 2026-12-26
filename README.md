@@ -105,6 +105,18 @@ Khi sửa giao diện: chạy `uvicorn` như trên, rồi chạy `npm run dev` t
 
 Cài web thành app trên điện thoại và chia sẻ video vào app cần mở web qua HTTPS: triển khai lên máy chủ có HTTPS hoặc dùng đường hầm như `cloudflared tunnel --url http://localhost:8000`. Qua `http://` trong mạng nội bộ thì vẫn chọn video được.
 
+#### Dùng trong cuộc gọi video thật
+
+Cần máy tính với Chrome hoặc Edge.
+
+1. Mở cuộc gọi trên trình duyệt (Meet, Teams, Zoom bản web) ở một tab. Mở trang **Cuộc gọi** của ứng dụng ở tab hoặc cửa sổ khác.
+2. Bấm **Chia sẻ cuộc gọi**, chọn mục chia sẻ thẻ (tab), chọn tab đang gọi, rồi bật **Chia sẻ cả âm thanh của thẻ**. Không bật thì ứng dụng chỉ kiểm tra hình.
+3. Để khuôn mặt người cần kiểm tra hiện to trong tab gọi, ví dụ ghim người đó hoặc mở toàn màn hình. Mặt quá nhỏ thì trang báo "Không thấy khuôn mặt đủ lớn để kiểm tra".
+4. Theo dõi trạng thái, điểm từng khung và lời thoại trên trang. Khi có cảnh báo, hãy xác minh người gọi qua kênh khác, ví dụ gọi lại số điện thoại quen.
+5. Gọi xong thì bấm **Dừng kiểm tra** hoặc nút dừng chia sẻ của trình duyệt.
+
+Gọi bằng app cài trên máy (Zoom, Teams bản desktop) thì chia sẻ cửa sổ của app đó. Trình duyệt thường không lấy được tiếng của cửa sổ, nên khi đó chỉ kiểm tra được hình.
+
 #### Thử bằng video mẫu
 
 `data/samples/video-test.mp4` là một đoạn quay dọc 11 giây, khuôn mặt đã bị ghép. Dùng nó để thử mà không cần webcam hay cuộc gọi thật:
