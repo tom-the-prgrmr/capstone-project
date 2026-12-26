@@ -86,7 +86,7 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - ✅ Tìm mặt và chấm điểm khi chạy thật (`src/detector.py`): cắt hình vuông cạnh 2 × chiều cao khung mặt, tỷ lệ đo từ 600 ảnh train; khoảng 9 ms mỗi ảnh trên CPU
 - ✅ FastAPI `/api/frame` (`src/api.py`): ảnh → tìm mặt → điểm từng mặt; có test (`tests/test_api.py`)
 - 🔄 Trang Cuộc gọi (`web/src/pages/CallPage.tsx`): chia sẻ tab hoặc màn hình, webcam, phát clip; gửi 3 khung hình mỗi giây (trước là 1), hiện điểm, khung mặt và cảnh báo (quy tắc cảnh báo đã đổi ở bước 4). Đã thử bản React trên trình duyệt bằng nút phát clip với hai clip dựng từ ảnh validation: clip toàn mặt giả báo đỏ suốt 16 giây, clip toàn mặt thật không báo lần nào (điểm trung bình cao nhất 0,42, tức có vài khung hình lẻ bị chấm cao nhưng cửa sổ 5 khung hình giữ lại). Chưa thử webcam và chia sẻ cuộc gọi, vì cần người và cuộc gọi thật
-- ⬜ Thử với một cuộc gọi thật; đo tỷ lệ báo nhầm trên khung hình của người thật qua webcam (cần người dùng)
+- 🔄 Thử với một cuộc gọi thật: người dùng đã thử, bắt được cả khuôn mặt giả lẫn lời yêu cầu chuyển tiền (kết quả người dùng báo lại, chưa có số đo). Còn thiếu: đo tỷ lệ báo nhầm trên khung hình của người thật qua webcam
 - Phát hiện khi thử cả luồng trên 1.269 ảnh validation: chấm thẳng cả ảnh thì AUC 0,994, báo nhầm 1,2%, bắt 91,7%; qua bước tìm mặt rồi cắt lại thì AUC 0,964, báo nhầm 5,3%, bắt 84,1%. Mô hình nhạy với cách cắt khung quanh mặt → đưa vào bước 4 (augmentation cắt lệch và đổi tỷ lệ).
 
 ## Bước 4 — Giải thích, phân tích lỗi và cải tiến
@@ -255,6 +255,7 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 
   - Kết luận: không dùng bản 8 bit. Nhanh hơn 0,6 ms mỗi ảnh (13%) trong khi tỷ lệ bắt ảnh giả mất gần hai phần ba; mô hình vốn chỉ chiếm khoảng 4,5 ms trong 21 ms của một khung hình nên độ trễ không phải điểm nghẽn. `models/detector.onnx` giữ nguyên bản 32 bit.
   - Chưa thử cách giảm mất mát (bỏ lượng tử hóa các lớp nhạy, hiệu chỉnh bằng nhiều ảnh hơn, train có lượng tử hóa).
+- ✅ So CPU với GPU (GTX 1650), chỉ tính mô hình, đầu vào ngẫu nhiên, trung vị: một ảnh mỗi lần thì ONNX trên CPU 4,5 ms, PyTorch trên GPU 6,2 ms, PyTorch trên CPU 13,8 ms; 32 ảnh mỗi lần thì 197,5 / 71,9 / 363,0 ms. Ứng dụng chấm từng ảnh nên giữ CPU. Chưa đo ONNX Runtime bản GPU.
 - ✅ Ước tính chi phí mỗi phút cuộc gọi và mỗi tháng (API giọng nói, LLM, máy chủ). Đây là ước tính từ bảng giá công bố, chưa đối chiếu với hóa đơn thật:
 
   | Khoản | Cách tính | Mỗi phút cuộc gọi |
@@ -275,7 +276,7 @@ Tập test chưa dùng ở bước này; nó chỉ chạy một lần ở cuối
 - 🔄 README giới thiệu và cách sử dụng (`README.md`): đã viết và cập nhật kết quả tới hết bước 6; chưa chạy thử lại từ đầu trên một máy sạch
 - ✅ Sơ đồ kiến trúc + luồng end-to-end (`docs/kien_truc.md`, sơ đồ Mermaid): sơ đồ toàn hệ thống, đường đi của một khung hình và một đoạn tiếng, cách xử lý khi một phần hỏng. Chưa xem sơ đồ hiển thị trên GitHub
 - ✅ Tài liệu 8 mục (`docs/bao_cao.md`): đã viết lại cho ngắn gọn theo yêu cầu của người dùng, chi tiết để ở file này; số lấy từ `results/` và file này. Con số duy nhất từ bên ngoài là vụ Arup 25 triệu USD (đã đối chiếu với SCMP, Fortune, CFO Dive: 200 triệu đô la Hồng Kông, 15 lần chuyển; có dẫn nguồn trong báo cáo); chi phí xử lý hiện tại của doanh nghiệp là giả định, ghi rõ trong tài liệu
-- ✅ Slide HTML (`docs/slides.html`): 11 slide, một file tự chứa, chuyển slide bằng phím mũi tên, có chế độ sáng và tối. Đã mở thử trên trình duyệt ở chiều rộng 914 px; chưa xem ở màn hình trình chiếu
+- ✅ Slide HTML (`docs/slides.html`): 14 slide, một file tự chứa, chuyển slide bằng phím mũi tên, có chế độ sáng và tối. Đã mở thử trên trình duyệt ở chiều rộng 914 px; chưa xem ở màn hình trình chiếu
 - ⬜ Video demo 8–12 phút (việc của người dùng)
 
 ## Bước 8 — Bắt mặt ghép kiểu Deep-Live-Cam

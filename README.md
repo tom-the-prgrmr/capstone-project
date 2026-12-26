@@ -23,17 +23,18 @@ Hình, tiếng và lời nói không được lưu. Tiếng có đi qua máy ch�
 
 | Phần | Kết quả |
 |---|---|
-| Mô hình khuôn mặt, trên tập test | AUC 0,967 (baseline 0,832) |
-| Ở ngưỡng đang dùng, trên tập test | Báo nhầm 1,2% khung hình thật, bắt 56,1% khung hình giả |
+| Mô hình khuôn mặt đang chạy, trên validation | AUC 0,985; bắt 77,5% khung hình giả khi báo nhầm 1% |
+| Với ảnh ghép mặt (FaceFusion, Deep-Live-Cam), trên test | Bắt 28–42% khi báo nhầm 1% |
+| Thử trong cuộc gọi thật | Bắt được cả mặt giả lẫn lời yêu cầu chuyển tiền; chưa đo tỷ lệ |
 | Bắt yêu cầu chuyển tiền trong lời nói | 98,5%, hỏi thừa 2,4% (150 câu thoại giả lập) |
 | Độ trễ | 21 ms mỗi khung hình trên CPU; chữ hiện trong lúc nói, cảnh báo lời nói khoảng 1–2 giây sau khi nói hết câu |
 | Chi phí API | Khoảng 0,19 USD mỗi giờ gọi (ước tính) |
 
 Điểm yếu đã biết:
 
-- Hình bị nén nặng thì chỉ bắt được khoảng 23% khung hình giả.
-- Mô hình bỏ sót mặt giả của người da tối nhiều hơn (54,6% so với 38,2% ở người da sáng).
-- Chưa thử trên deepfake khác nguồn dữ liệu train và chưa thử trên cuộc gọi thật.
+- Hình bị nén nặng thì bỏ sót nhiều hơn (bản trước chỉ bắt được khoảng 23% khung hình giả).
+- Bản trước bỏ sót mặt giả của người da tối nhiều hơn (54,6% so với 38,2% ở người da sáng).
+- Chưa đo trên bộ video deepfake độc lập, và chưa đo tỷ lệ bắt, báo nhầm trên nhiều cuộc gọi thật.
 
 Đây là đồ án học tập, không phải công cụ bảo mật. Cảnh báo chỉ là tín hiệu để bạn xác minh lại, không phải kết luận.
 

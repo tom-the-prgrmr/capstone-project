@@ -7,10 +7,10 @@
 <style>
   :root {
     --bg: #f6f4ef; --ink: #1c1b19; --muted: #6b6760; --line: #d9d5cc; --card: #ffffff;
-    --alert: #b3261e; --good: #1f6f4a; --accent: #1d4f91;
+    --alert: #b3261e; --good: #1f6f4a; --accent: #1d4f91; --rest: #8d8980;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #141518; --ink: #ecebe7; --muted: #a09d96; --line: #33353b; --card: #1d1f24; --alert: #ff8a80; --good: #7fd1a6; --accent: #8fb8f0; }
+    :root { --bg: #141518; --ink: #ecebe7; --muted: #a09d96; --line: #33353b; --card: #1d1f24; --alert: #ff8a80; --good: #7fd1a6; --accent: #8fb8f0; --rest: #77746d; }
   }
   * { box-sizing: border-box; }
   main { overflow-y: auto; scroll-snap-type: y mandatory; scroll-behavior: smooth; }
@@ -35,14 +35,37 @@
   th, td { text-align: left; padding: .5em .8em .5em 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; font-size: .85em; }
   td.r, th.r { text-align: right; padding-right: 0; padding-left: .8em; }
-  .bar { display: grid; grid-template-columns: 11rem 1fr 4rem; gap: .8rem; align-items: center; margin: .5em 0; max-width: 52rem; }
-  .bar i { display: block; height: 1.1em; background: var(--accent); border-radius: .2em; }
-  .bar.weak i { background: var(--alert); }
+  table.small { font-size: .82em; }
+  .terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: .4em 2rem; margin-top: 1em; max-width: 60rem; font-size: .8em; }
+  .terms p { margin: 0; }
+  .bar { display: flex; gap: .8rem; align-items: center; margin: .9em 0; max-width: 60rem; }
+  .bar i { display: block; height: 1.3em; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .chart > .bar > span:first-child { flex: 0 0 15rem; }
+  .chart > .bar i { flex: none; width: calc((100% - 21rem) * var(--v)); }
+  .bar.weak i { background: var(--rest); }
+  .chart { margin-bottom: .8em; }
+  .run, .pair { display: grid; grid-template-columns: 17rem 1fr 13rem; gap: 1.2rem; align-items: center; max-width: 62rem; padding: .3em 0; border-bottom: 1px solid var(--line); font-size: .85em; }
+  .run.head { color: var(--muted); font-weight: 600; }
+  .run .bar { display: flex; gap: .6rem; margin: 0; }
+  .run .bar i { flex: none; height: 1em; background: var(--rest); }
+  .run.on .bar i { background: var(--accent); }
+  .run.on { font-weight: 600; }
+  .pair { font-size: 1em; padding: .12em 0; font-variant-numeric: tabular-nums; }
+  .pair small { display: block; color: var(--muted); font-size: .75em; }
+  .track { position: relative; height: 1.4em; }
+  .track b { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--rest); }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
+  .dot.before { background: var(--rest); } .dot.after { background: var(--accent); }
+  .track .dot { position: absolute; top: calc(50% - .4em); margin-left: -.4em; }
+  .axis { border: 0; color: var(--muted); font-size: .8em; }
+  .axis .track span { position: absolute; translate: -50% 0; white-space: nowrap; }
+  .legend { display: flex; gap: 1.6rem; margin: 0 0 .4em; color: var(--muted); font-size: .85em; }
+  .legend .dot { margin-right: .5em; }
   .bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-  .flow { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .6em 0 1.4em; }
+  .flow { font-size: .8em; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .6em 0 1.4em; }
   .flow span { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .5em .9em; }
   .flow b { color: var(--muted); font-weight: 400; }
-  .note { margin-top: 1.4em; font-size: .85em; color: var(--muted); }
+  .note { max-width: 80ch; margin-top: 1.4em; font-size: .85em; color: var(--muted); }
   nav { position: fixed; right: 1rem; bottom: 1rem; font-size: .8rem; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 2rem; padding: .3em .9em; }
   aside { overflow-y: auto; border-right: 1px solid var(--line); padding: .8rem .8rem .8rem 0; }
   aside ol { margin: 0; padding-left: 2rem; font-size: .75rem; color: var(--muted); }
@@ -54,6 +77,27 @@
   aside button { display: block; width: calc(100% - 2rem); margin: 0 0 .8rem 2rem; padding: .5em; font: inherit; font-size: .8rem; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: .4rem; cursor: pointer; }
   main:fullscreen { background: var(--bg); cursor: pointer; }
   @media (max-width: 800px) { body { grid-template-columns: 1fr; } aside { display: none; } }
+  /* Hiệu ứng khi slide hiện ra; chỉ áp dụng khi script đã gắn .active, nên script hỏng thì nội dung vẫn hiện */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    main > section > *, main > section :is(tr, li, .flow > *, .cols > *, .chart > *) { transition: opacity .5s ease-out, translate .5s ease-out; }
+    main:has(> .active) > section:not(.active) > *, main:has(> .active) > section:not(.active) :is(tr, li, .flow > *, .cols > *, .chart > *) { opacity: 0; translate: 0 1rem; }
+    main > .active > :nth-child(2), main > .active tr:nth-child(2), main > .active .flow > :nth-child(2), main > .active .cols > :nth-child(2), main > .active .chart > :nth-child(2), main > .active li:nth-child(2) { transition-delay: 140ms; }
+    main > .active > :nth-child(3), main > .active tr:nth-child(3), main > .active .flow > :nth-child(3), main > .active .cols > :nth-child(3), main > .active .chart > :nth-child(3), main > .active li:nth-child(3) { transition-delay: 210ms; }
+    main > .active > :nth-child(4), main > .active tr:nth-child(4), main > .active .flow > :nth-child(4), main > .active .cols > :nth-child(4), main > .active .chart > :nth-child(4), main > .active li:nth-child(4) { transition-delay: 280ms; }
+    main > .active > :nth-child(5), main > .active tr:nth-child(5), main > .active .flow > :nth-child(5), main > .active .cols > :nth-child(5), main > .active .chart > :nth-child(5), main > .active li:nth-child(5) { transition-delay: 350ms; }
+    main > .active > :nth-child(6), main > .active tr:nth-child(6), main > .active .flow > :nth-child(6), main > .active .cols > :nth-child(6), main > .active .chart > :nth-child(6), main > .active li:nth-child(6) { transition-delay: 420ms; }
+    main > .active > :nth-child(7), main > .active tr:nth-child(7), main > .active .flow > :nth-child(7), main > .active .cols > :nth-child(7), main > .active .chart > :nth-child(7), main > .active li:nth-child(7) { transition-delay: 490ms; }
+    main > .active > :nth-child(8), main > .active tr:nth-child(8), main > .active .flow > :nth-child(8), main > .active .cols > :nth-child(8), main > .active .chart > :nth-child(8), main > .active li:nth-child(8) { transition-delay: 560ms; }
+    main > .active > :nth-child(9), main > .active tr:nth-child(9), main > .active .flow > :nth-child(9), main > .active .cols > :nth-child(9), main > .active .chart > :nth-child(9), main > .active li:nth-child(9) { transition-delay: 630ms; }
+    main .bar i, main .track b { transform-origin: left; transition: transform .9s .35s cubic-bezier(.2, .8, .2, 1); }
+    main:has(> .active) > section:not(.active) :is(.bar i, .track b) { transform: scaleX(0); }
+    main .card { transition: opacity .5s ease-out, translate .5s ease-out, box-shadow .2s; }
+    main .card:hover { box-shadow: 0 .6rem 1.6rem rgb(0 0 0 / .14); }
+    main tr:has(td) { background: linear-gradient(var(--card), var(--card)) no-repeat left / 0 100%; }
+    main tr:has(td):hover { background-size: 100% 100%; }
+    main > section:first-child { background: radial-gradient(circle at 80% 30%, color-mix(in srgb, var(--alert) 16%, transparent), transparent 45%) no-repeat 0 0 / 130% 130%; animation: drift 12s ease-in-out infinite alternate; }
+    @keyframes drift { to { background-position: 100% 60%; } }
+  }
   @media print { body { display: block; height: auto; overflow: visible; } main { overflow: visible; } aside, nav { display: none; } section { min-height: auto; page-break-after: always; } }
 </style>
 </head>
@@ -64,107 +108,156 @@
 <section>
   <div class="kicker">Đồ án cuối khóa AI Engineer</div>
   <h1>Cuộc gọi của sếp là giả</h1>
-  <p class="lead">Phát hiện deepfake và kịch bản lừa đảo trong cuộc gọi video nội bộ, ngay khi cuộc gọi đang diễn ra.</p>
-  <p class="note">Dùng phím mũi tên, cuộn, hoặc bấm vào danh sách bên trái để chuyển slide. Bấm F để trình chiếu toàn màn hình.</p>
+  <p class="lead">Phát hiện deepfake và kịch bản lừa đảo ngay trong cuộc gọi video.</p>
+  <p class="note">Phím mũi tên để chuyển slide, F để trình chiếu.</p>
 </section>
 
 <section>
   <div class="kicker">Vấn đề</div>
-  <h2>Kẻ lừa đảo đã ngồi được vào cuộc họp video, với khuôn mặt của sếp</h2>
+  <h2>Nhân viên đã nghi ngờ đúng, cho tới khi nhìn thấy mặt sếp</h2>
   <div class="cols">
+    <ol style="padding-left:1.2em; margin:0">
+      <li>Arup, Hồng Kông, 2024: "giám đốc tài chính" nhắn về một giao dịch bí mật. Nhân viên <strong>nghi lừa đảo</strong>.</li>
+      <li>Họp video, có mặt sếp. Nhân viên <strong>hết nghi</strong>.</li>
+      <li>Chuyển tiền 15 lần rồi mới biết: <strong>mọi người khác đều là giả</strong>.</li>
+    </ol>
     <div class="card">
       <div class="num alert">25 triệu USD</div>
-      <p>Một nhân viên tài chính của Arup (Hồng Kông, 2024) chuyển đi sau một cuộc họp video mà mọi người khác đều là deepfake.</p>
-    </div>
-    <div>
-      <ul>
-        <li>Người bị nhắm tới: kế toán, tài chính, trợ lý.</li>
-        <li>Cách chống hiện nay: mắt, tai của nhân viên và quy trình duyệt chi.</li>
-        <li>Kẻ lừa đảo đánh đúng chỗ đó: ép làm gấp, đòi giữ kín, bảo bỏ qua quy trình.</li>
-      </ul>
+      <p>đã mất. Một cuộc gọi lại có thể đã chặn được.</p>
     </div>
   </div>
+  <p style="margin-top:1.2em"><strong>Dự án này:</strong> nhắc nhân viên dừng lại và xác minh, đúng lúc họ đang tin.</p>
 </section>
 
 <section>
   <div class="kicker">Giải pháp</div>
-  <h2>Một trang web mở cạnh cuộc gọi, với hai lớp bảo vệ độc lập</h2>
+  <h2>Một trang web cạnh cuộc gọi, hai lớp bảo vệ độc lập</h2>
   <div class="cols">
     <div class="card">
       <h3>Lớp 1: khuôn mặt</h3>
-      <p>Mỗi giây ba khung hình được chấm điểm. Ít nhất 4 trong 15 khung hình (5 giây) vượt ngưỡng thì báo đỏ, kèm vùng mặt đáng ngờ.</p>
+      <p>4 trong 15 khung hình gần nhất đáng ngờ thì báo đỏ.</p>
     </div>
     <div class="card">
       <h3>Lớp 2: lời nói</h3>
-      <p>Tiếng được chuyển thành chữ ngay trong lúc nói. Có yêu cầu chuyển tiền thì báo đỏ, bắt xác minh qua kênh thứ hai, dù khuôn mặt trông thật tới đâu.</p>
+      <p>Có yêu cầu chuyển tiền thì bắt xác minh, dù khuôn mặt trông thật.</p>
     </div>
   </div>
-  <p class="note">Hệ thống không ngắt cuộc gọi và không tự quyết: nó nhắc con người kiểm tra lại. Hình, tiếng và lời nói không được lưu.</p>
+  <p class="note">Chỉ cảnh báo, không ngắt cuộc gọi. Không lưu hình, tiếng, lời nói.</p>
 </section>
 
 <section>
   <div class="kicker">Kiến trúc</div>
-  <h2>Chạy trên CPU, một ảnh Docker</h2>
-  <div class="flow"><span>Tab cuộc gọi</span><b>→</b><span>Trang web React</span><b>→ khung hình mỗi giây →</b><span>YuNet tìm mặt</span><b>→</b><span>EfficientNet-B0</span><b>→</b><span>Cảnh báo + heatmap</span></div>
-  <div class="flow"><span>Tab cuộc gọi</span><b>→</b><span>Trang web React</span><b>→ tiếng liên tục →</b><span>Chuyển giọng nói (Realtime)</span><b>→</b><span>Từ khóa + LLM</span><b>→</b><span>Cảnh báo đỏ</span></div>
+  <h2>Chạy trên CPU, đóng gói thành một Docker Image</h2>
+  <div class="flow"><span>Trang web React</span><b>→ 3 khung hình/giây →</b><span>YuNet tìm mặt</span><b>→</b><span>EfficientNet-B0</span><b>→</b><span>Cảnh báo + heatmap</span></div>
+  <div class="flow"><span>Trang web React</span><b>→ tiếng liên tục →</b><span>Chuyển giọng nói (Realtime)</span><b>→</b><span>Từ khóa + LLM</span><b>→</b><span>Cảnh báo đỏ</span></div>
+  <table class="small">
+    <tr><th>Công nghệ</th><th>Là gì</th><th>Vì sao chọn</th></tr>
+    <tr><td>YuNet</td><td>Bộ tìm khuôn mặt</td><td>Có sẵn, chạy vài ms</td></tr>
+    <tr><td>EfficientNet-B0</td><td>Mạng nhận dạng ảnh cỡ nhỏ</td><td>16 MB, 4,5 ms mỗi mặt trên CPU</td></tr>
+    <tr><td>Grad-CAM</td><td>Heatmap vùng mô hình chú ý</td><td>Cho thấy mô hình nghi ở đâu</td></tr>
+    <tr><td>ONNX Runtime</td><td>Bộ chạy mô hình đã train</td><td>Không cần GPU</td></tr>
+    <tr><td>OpenAI Realtime, LLM</td><td>Tiếng thành chữ, hiểu ý câu nói</td><td>Bắt được câu nói vòng</td></tr>
+    <tr><td>Docker Image</td><td>Gói chứa cả hệ thống</td><td>Máy nào có Docker cũng chạy</td></tr>
+  </table>
+</section>
+
+<section>
+  <div class="kicker">Dữ liệu train</div>
+  <h2>Bộ ảnh có sẵn thiếu kiểu ghép mặt, nên tôi tự tạo thêm</h2>
+  <div class="chart">
+    <div class="bar weak" title="OpenForensics (có sẵn): 20.000"><span>OpenForensics (có sẵn)</span><i style="--v:1.000"></i><span>20.000</span></div>
+    <div class="bar " title="Tự ghép: Deep-Live-Cam: 8.000"><span>Tự ghép: Deep-Live-Cam</span><i style="--v:0.400"></i><span>8.000</span></div>
+    <div class="bar " title="Tự ghép: FaceFusion: 8.000"><span>Tự ghép: FaceFusion</span><i style="--v:0.400"></i><span>8.000</span></div>
+  </div>
+  <p class="muted">Số ảnh dùng để train. Ảnh tự ghép gồm 4.000 cặp thật/giả mỗi kiểu.</p>
+  <p class="note">19,5% ảnh validation trùng với ảnh train: đã loại trước khi chấm, để điểm không đẹp giả.</p>
+</section>
+
+<section>
+  <div class="kicker">Các lần train</div>
+  <h2>Sáu lần train, mỗi lần trả lời một câu hỏi</h2>
+  <div class="chart">
+    <div class="run head"><span>Lần train</span><span>Thời gian</span><span>Kết quả trên validation</span></div>
+    <div class="run "><span>1. Baseline: chỉ học lớp cuối</span><span class="bar"><i style="width:15.6%"></i><span>8 phút</span></span><span>AUC 0,866</span></div>
+    <div class="run "><span>2. Fine-tune cả mạng</span><span class="bar"><i style="width:40.8%"></i><span>21 phút</span></span><span>AUC 0,995</span></div>
+    <div class="run "><span>3. Thêm augmentation</span><span class="bar"><i style="width:46.7%"></i><span>24 phút</span></span><span>Chịu được hình nén</span></div>
+    <div class="run "><span>4. Thêm ảnh Deep-Live-Cam</span><span class="bar"><i style="width:33.1%"></i><span>17 phút</span></span><span>Nhận ra kiểu ghép này</span></div>
+    <div class="run on"><span>5. Thêm ảnh FaceFusion</span><span class="bar"><i style="width:38.9%"></i><span>20 phút</span></span><span><strong>Đang chạy</strong></span></div>
+    <div class="run "><span>6. Bản 4 + khung hình video</span><span class="bar"><i style="width:70.0%"></i><span>36 phút</span></span><span>Báo nhầm 27,8%: bỏ</span></div>
+  </div>
+  <div class="terms">
+    <p><strong>Baseline:</strong> bản đơn giản nhất, làm mốc so sánh.</p>
+    <p><strong>AUC:</strong> phân biệt thật, giả. 1 là hoàn hảo, 0,5 là đoán bừa.</p>
+    <p><strong>Fine-tune:</strong> dạy tiếp mạng đã học sẵn, đỡ cần nhiều ảnh.</p>
+    <p><strong>Validation:</strong> ảnh để so các bản, không dùng để train.</p>
+    <p><strong>Augmentation:</strong> làm xấu ảnh khi train cho giống video call.</p>
+    <p><strong>Vì sao EfficientNet-B0:</strong> vừa GPU 4 GB, chạy được CPU.</p>
+  </div>
+</section>
+
+<section>
+  <div class="kicker">Thiết kế</div>
+  <h2>Mỗi quyết định đều có lý do</h2>
   <table>
-    <tr><th>Thành phần</th><th>Cách làm</th></tr>
-    <tr><td>Phát hiện mặt giả</td><td>Tự fine-tune EfficientNet-B0 trên 20.000 ảnh, có augmentation kiểu video call</td></tr>
-    <tr><td>Tìm mặt, giải thích</td><td>YuNet có sẵn; Grad-CAM tự viết</td></tr>
-    <tr><td>Giọng nói, phân loại lời nói</td><td>API OpenAI; baseline từ khóa để so sánh và dự phòng khi API lỗi</td></tr>
+    <tr><th>Quyết định</th><th>Vì sao</th></tr>
+    <tr><td>Hai lớp cảnh báo độc lập</td><td>Mặt giả hoàn hảo vẫn bị lớp lời nói bắt</td></tr>
+    <tr><td>Báo khi 4/15 khung hình vượt ngưỡng</td><td>Một clip thử: bắt 10/10 lần, quy tắc cũ 22/30</td></tr>
+    <tr><td>Chọn ngưỡng trên ảnh cắt như chạy thật</td><td>Báo nhầm từ 5,2% còn 1,0% (bản 3)</td></tr>
+    <tr><td>Gộp từ khóa với LLM</td><td>LLM lỗi thì từ khóa vẫn chạy</td></tr>
+    <tr><td>Không tự ngắt cuộc gọi</td><td>Mô hình có thể sai, con người quyết định</td></tr>
   </table>
 </section>
 
 <section>
   <div class="kicker">Kết quả: lời nói</div>
   <h2>Bắt được 98,5% yêu cầu chuyển tiền, hỏi thừa 2,4%</h2>
-  <div class="bar weak"><span>Từ khóa (baseline)</span><i style="width:72.3%"></i><span>72,3%</span></div>
-  <div class="bar"><span>LLM</span><i style="width:95.4%"></i><span>95,4%</span></div>
-  <div class="bar"><span>Gộp (đang dùng)</span><i style="width:98.5%"></i><span>98,5%</span></div>
+  <div class="chart">
+    <div class="bar weak" title="Từ khóa (baseline): 72,3%"><span>Từ khóa (baseline)</span><i style="--v:0.723"></i><span>72,3%</span></div>
+    <div class="bar weak" title="LLM: 95,4%"><span>LLM</span><i style="--v:0.954"></i><span>95,4%</span></div>
+    <div class="bar " title="Gộp (đang dùng): 98,5%"><span>Gộp (đang dùng)</span><i style="--v:0.985"></i><span>98,5%</span></div>
+  </div>
   <p class="muted">Tỷ lệ bắt yêu cầu chuyển tiền, 150 câu thoại test.</p>
-  <p class="note">Giới hạn: câu thoại là giả lập, do chính họ mô hình phân loại viết ra, nên con số lạc quan hơn thực tế. Mới thử trên giọng máy đọc, chưa thử giọng người thật.</p>
+  <p class="note">Câu thoại do AI viết nên số này lạc quan. Cuộc gọi thật: bắt được, chưa đo tỷ lệ.</p>
 </section>
 
 <section>
   <div class="kicker">Kết quả: khuôn mặt</div>
-  <h2>Mô hình phân biệt tốt, nhưng ở mức báo nhầm 1% chỉ bắt được hơn nửa</h2>
-  <div class="cols">
-    <div class="card"><div class="num">0,967</div><p>AUC trên tập test (baseline 0,832)</p></div>
-    <div class="card"><div class="num">1,2%</div><p>khung hình người thật bị báo nhầm (test, đúng đường chạy thật)</p></div>
-    <div class="card"><div class="num alert">56%</div><p>khung hình giả bị bắt ở mức đó; còn khoảng 23% khi hình bị nén nặng</p></div>
+  <h2>Khi báo nhầm 1%: bắt 77% mặt giả, nhưng mặt ghép khó hơn nhiều</h2>
+  <div class="chart">
+    <div class="bar " title="Mặt giả OpenForensics: 77,5%"><span>Mặt giả OpenForensics</span><i style="--v:0.775"></i><span>77,5%</span></div>
+    <div class="bar " title="Ghép Deep-Live-Cam: 42,2%"><span>Ghép Deep-Live-Cam</span><i style="--v:0.422"></i><span>42,2%</span></div>
+    <div class="bar " title="Ghép FaceFusion: 27,6%"><span>Ghép FaceFusion</span><i style="--v:0.276"></i><span>27,6%</span></div>
   </div>
-  <p class="note">Vì vậy lớp khuôn mặt chỉ là tín hiệu phụ. Lớp lời nói không phụ thuộc vào nó.</p>
+  <p class="muted">Tỷ lệ bắt trên từng ảnh. Dòng đầu đo trên validation, hai dòng sau trên test.</p>
+  <p class="note">Vì vậy khuôn mặt chỉ là tín hiệu phụ; lớp lời nói không phụ thuộc vào nó.</p>
 </section>
 
 <section>
   <div class="kicker">Lỗi tìm được và cải tiến</div>
-  <h2>Hình bị nén là chỗ yếu nhất; augmentation kéo lại được phần lớn</h2>
-  <table>
-    <tr><th>Điều kiện (validation, 31.723 ảnh)</th><th class="r">AUC trước</th><th class="r">AUC sau</th></tr>
-    <tr><td>Ảnh gốc</td><td class="r">0,995</td><td class="r">0,995</td></tr>
-    <tr><td>Thu nhỏ 96 px, nén JPEG 30</td><td class="r alert">0,869</td><td class="r good">0,961</td></tr>
-    <tr><td>Tìm mặt rồi cắt lại như khi chạy thật</td><td class="r alert">0,949</td><td class="r good">0,982</td></tr>
-    <tr><td>Nén nặng + cắt lại</td><td class="r alert">0,786</td><td class="r good">0,939</td></tr>
-  </table>
-  <ul style="margin-top:1.2em">
-    <li>Ảnh mờ nhất bị bỏ sót 24%, gấp 4 lần các nhóm khác.</li>
-    <li>Ngưỡng chọn trên ảnh gốc cho báo nhầm 5,2% khi chạy thật; chọn lại trên ảnh đã cắt lại thì về 1,0%.</li>
-  </ul>
+  <h2>Mặt ghép từng lọt qua Zoom; train thêm thì bắt được trong cuộc gọi thật</h2>
+  <p class="legend"><span><i class="dot before"></i>Trước khi sửa</span><span><i class="dot after"></i>Sau khi sửa</span><span>AUC, trên validation</span></p>
+  <div class="chart">
+    <div class="pair" title="Hình nén nặng: 0,869 lên 0,961"><span>Hình nén nặng<small>Augmentation</small></span><span class="track"><b style="left:78.2%; width:15.3%"></b><i class="dot before" style="left:78.2%"></i><i class="dot after" style="left:93.5%"></i></span><span>0,869 → <strong>0,961</strong></span></div>
+    <div class="pair" title="Cắt mặt như chạy thật: 0,949 lên 0,982"><span>Cắt mặt như chạy thật<small>Augmentation</small></span><span class="track"><b style="left:91.5%; width:5.5%"></b><i class="dot before" style="left:91.5%"></i><i class="dot after" style="left:97.0%"></i></span><span>0,949 → <strong>0,982</strong></span></div>
+    <div class="pair" title="Ghép Deep-Live-Cam: 0,438 lên 0,977"><span>Ghép Deep-Live-Cam<small>Thêm 4.000 cặp ảnh</small></span><span class="track"><b style="left:6.3%; width:89.8%"></b><i class="dot before" style="left:6.3%"></i><i class="dot after" style="left:96.2%"></i></span><span>0,438 → <strong>0,977</strong></span></div>
+    <div class="pair" title="Ghép FaceFusion: 0,744 lên 0,980"><span>Ghép FaceFusion<small>Thêm 4.000 cặp ảnh</small></span><span class="track"><b style="left:57.3%; width:39.3%"></b><i class="dot before" style="left:57.3%"></i><i class="dot after" style="left:96.7%"></i></span><span>0,744 → <strong>0,980</strong></span></div>
+    <div class="pair axis"><span></span><span class="track"><span style="left:16.7%">0,5: đoán bừa</span><span style="left:100%">1,0</span></span><span></span></div>
+  </div>
+  <p class="note">Bài học: mô hình chỉ bắt được kiểu giả đã học. Có công cụ mới thì phải đo lại.</p>
 </section>
 
 <section>
   <div class="kicker">Responsible AI</div>
   <h2>Mô hình bảo vệ người có khuôn mặt tối kém hơn</h2>
-  <table>
-    <tr><th>Nhóm màu da (ước lượng từ điểm ảnh)</th><th class="r">Báo nhầm người thật</th><th class="r">Bỏ sót mặt giả</th></tr>
-    <tr><td>Sáng</td><td class="r">1,49%</td><td class="r">38,2%</td></tr>
-    <tr><td>Trung bình</td><td class="r">1,33%</td><td class="r">42,1%</td></tr>
-    <tr><td>Tối</td><td class="r">0,65%</td><td class="r alert">54,6%</td></tr>
-  </table>
-  <ul style="margin-top:1.2em">
-    <li>Chưa sửa. Phép đo không tách được "da tối" với "ảnh chụp tối".</li>
-    <li>Con người luôn quyết định: cảnh báo không ngắt cuộc gọi, có nút "Cảnh báo sai".</li>
-    <li>Không lưu hình, tiếng, lời nói. Tiếng có đi qua máy chủ OpenAI.</li>
+  <div class="chart">
+    <div class="bar weak" title="Da sáng: 38,2%"><span>Da sáng</span><i style="--v:0.382"></i><span>38,2%</span></div>
+    <div class="bar weak" title="Da trung bình: 42,1%"><span>Da trung bình</span><i style="--v:0.421"></i><span>42,1%</span></div>
+    <div class="bar " title="Da tối: 54,6%"><span>Da tối</span><i style="--v:0.546"></i><span>54,6%</span></div>
+  </div>
+  <p class="muted">Tỷ lệ bỏ sót mặt giả, trên test. Báo nhầm người thật: 1,49%, 1,33% và 0,65%.</p>
+  <ul>
+    <li>Đo trên bản trước, chưa sửa. Chưa tách được "da tối" với "ảnh tối".</li>
+    <li>Con người luôn quyết định, có nút "Cảnh báo sai".</li>
   </ul>
 </section>
 
@@ -172,25 +265,22 @@
   <div class="kicker">Vận hành</div>
   <h2>Nhanh và rẻ; phần đắt nhất là chuyển giọng nói</h2>
   <div class="cols">
-    <div class="card"><div class="num">21 ms</div><p>mỗi khung hình trên CPU (40 ms khi có heatmap)</p></div>
-    <div class="card"><div class="num">1–2 giây</div><p>từ lúc nói hết câu tới lúc cảnh báo lời nói hiện</p></div>
-    <div class="card"><div class="num">8,5 USD</div><p>ước tính mỗi người mỗi tháng, nếu gọi 2 giờ mỗi ngày</p></div>
+    <div class="card"><div class="num">21 ms</div><p>mỗi khung hình, trên CPU</p></div>
+    <div class="card"><div class="num">1–2 giây</div><p>sau khi nói hết câu thì cảnh báo</p></div>
+    <div class="card"><div class="num">8,5 USD</div><p>mỗi người mỗi tháng (ước tính, chưa tính lại cho Realtime)</p></div>
   </div>
-  <ul style="margin-top:1.2em">
-    <li>Đã thử nén mô hình xuống 8 bit: nhanh hơn 0,6 ms nhưng AUC tụt từ 0,996 xuống 0,918, nên không dùng.</li>
-    <li>Trang Giám sát theo dõi tỷ lệ vượt ngưỡng, phân bố điểm, độ trễ và số lần "cảnh báo sai".</li>
-  </ul>
+  <p class="note">Đã thử nén mô hình xuống 8 bit: AUC tụt từ 0,996 xuống 0,918, nên không dùng. Có trang Giám sát.</p>
 </section>
 
 <section>
   <div class="kicker">Giới hạn và rủi ro</div>
   <h2>Những gì chưa biết còn nhiều hơn những gì đã đo</h2>
   <ul>
-    <li><strong>Chưa thử trên deepfake khác nguồn.</strong> Mô hình có thể chỉ nhận ra kiểu deepfake của một bộ dữ liệu.</li>
-    <li><strong>Chưa thử trên cuộc gọi thật.</strong> Mọi số đều từ ảnh tĩnh và giọng máy đọc.</li>
-    <li><strong>Không phát hiện giọng nói giả.</strong> Hệ thống nghe nội dung, không biết giọng có bị nhái không.</li>
-    <li><strong>Bỏ sót nhiều khi hình bị nén nặng</strong> và với khuôn mặt tối.</li>
-    <li><strong>Tiếng đi qua OpenAI.</strong> Công ty cần giữ dữ liệu tại chỗ thì phải thay phần này.</li>
+    <li><strong>Mới thử ít cuộc gọi thật,</strong> chưa đo tỷ lệ bắt và báo nhầm.</li>
+    <li><strong>Có thể lọt công cụ deepfake mới:</strong> mới học ba kiểu giả.</li>
+    <li><strong>Hình bị nén thì bỏ sót nhiều hơn.</strong></li>
+    <li><strong>Không nhận ra giọng nói giả,</strong> chỉ nghe nội dung.</li>
+    <li><strong>Tiếng đi qua OpenAI.</strong></li>
   </ul>
 </section>
 
@@ -200,14 +290,14 @@
   <div class="cols">
     <div class="card">
       <h3>Làm được ngay</h3>
-      <p>Thí điểm với nhóm tài chính: quy tắc "có yêu cầu chuyển tiền thì xác minh qua kênh thứ hai" hoạt động kể cả khi deepfake hoàn hảo.</p>
+      <p>Thí điểm với nhóm tài chính: có yêu cầu chuyển tiền thì gọi lại xác minh.</p>
     </div>
     <div class="card">
-      <h3>Cần làm trước khi tin lớp khuôn mặt</h3>
-      <p>Đo trên bộ video khác nguồn và trên vài giờ cuộc gọi thật; sửa chênh lệch theo độ sáng; train trên toàn bộ 140.002 ảnh.</p>
+      <h3>Trước khi tin lớp khuôn mặt</h3>
+      <p>Đo trên nhiều cuộc gọi thật và bộ video độc lập; sửa chênh lệch với khuôn mặt tối.</p>
     </div>
   </div>
-  <p class="note">Mã nguồn, báo cáo đầy đủ và nhật ký thí nghiệm: github.com/tom-the-prgrmr/capstone-project</p>
+  <p class="note">github.com/tom-the-prgrmr/capstone-project</p>
 </section>
 
 <!-- Nằm trong main để vẫn hiện khi main chiếm toàn màn hình -->
@@ -253,6 +343,7 @@
     shown = index
     document.getElementById('position').textContent = index + 1
     thumbs.forEach((thumb, i) => thumb.toggleAttribute('aria-current', i === index))
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === index))
     thumbs[index].scrollIntoView({ block: 'nearest' })
   }
   main.addEventListener('scroll', mark, { passive: true })
